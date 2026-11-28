@@ -1,8 +1,37 @@
-# SICA — Sistema Integrado de Control de Acceso
+<div align="center">
 
-Sistema de escritorio empresarial desarrollado en **Java 21**, **JavaFX 21** y **MySQL 8** para gestionar el acceso de trabajadores e invitados al complejo **Zona Acme**, controlar entradas y salidas, administrar solicitudes en portería, registrar incidentes de seguridad y conservar trazabilidad completa mediante una **bitácora de auditoría inmutable**.
+# SICA
+### Sistema Integrado de Control de Acceso · Zona Acme
 
-> Conserva además la interfaz de **consola** como alternativa operativa completa bajo las mismas reglas de negocio, permisos y auditoría.
+<p>
+  <strong>Aplicación empresarial de escritorio en Java 21, JavaFX 21 y MySQL 8</strong><br/>
+  Gestión de accesos, solicitudes en portería, control RBAC, incidentes de seguridad y auditoría inmutable.
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Java-21-162641?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21"/>
+  <img src="https://img.shields.io/badge/JavaFX-21.0.6-264a7b?style=for-the-badge" alt="JavaFX 21"/>
+  <img src="https://img.shields.io/badge/MySQL-8.0-176b56?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL 8"/>
+  <img src="https://img.shields.io/badge/Seguridad-RBAC%20%2B%20BCrypt-6544a5?style=for-the-badge" alt="RBAC y BCrypt"/>
+  <img src="https://img.shields.io/badge/JUnit%205-69%20pruebas%20OK-18734d?style=for-the-badge&logo=junit5&logoColor=white" alt="69 pruebas JUnit 5"/>
+</p>
+
+<p>
+  <a href="#2-recorrido-visual-de-la-interfaz">Recorrido visual</a> ·
+  <a href="#3-arquitectura-mvc-solid-y-patrones-de-diseño">Arquitectura</a> ·
+  <a href="#6-cuatro-flujos-obligatorios-de-acceso">Flujos obligatorios</a> ·
+  <a href="#8-instalación-y-ejecución">Instalación</a> ·
+  <a href="#9-datos-de-demostración-y-guía-paso-a-paso">Guía demo</a> ·
+  <a href="#10-pruebas-automatizadas">Pruebas</a>
+</p>
+
+<br/>
+
+<img src="docs/images/02-dashboard-superusuario.png" alt="Portada SICA — Panel de control" width="92%"/>
+
+<p><em>Interfaz principal JavaFX conectada en tiempo real a MySQL · Incluye tema oscuro, centro de comandos (Ctrl+K), tutorial guiado y alternativa completa por consola.</em></p>
+
+</div>
 
 ---
 
