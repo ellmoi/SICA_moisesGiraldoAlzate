@@ -1,0 +1,1741 @@
+.sica-ui {
+    -sica-navy: #162641;
+    -sica-primary: #264a7b;
+    -sica-ink: #17243b;
+    -sica-muted: #52627a;
+    -sica-background: #f3f6fb;
+    -sica-surface: #ffffff;
+    -sica-field: #f7f9fc;
+    -sica-tint-blue: #eff5fc;
+    -sica-border: #dce5f0;
+    -sica-focus: #35639b;
+    -sica-success: #176b56;
+    -sica-danger: #a02b3b;
+    -sica-danger-background: #fce9ed;
+    -fx-font-family: "Segoe UI";
+    -fx-accent: -sica-primary;
+    -fx-focus-color: -sica-focus;
+}
+
+.dashboard-root {
+    -fx-background-color: -sica-background;
+}
+
+.topbar {
+    -fx-background-color: -sica-navy;
+    -fx-padding: 14 26;
+}
+
+.brand-mark {
+    -fx-min-width: 42;
+    -fx-min-height: 42;
+    -fx-alignment: center;
+    -fx-background-color: #3b82f6;
+    -fx-background-radius: 13;
+    -fx-text-fill: white;
+    -fx-font-size: 19px;
+    -fx-font-weight: bold;
+}
+
+.brand-name {
+    -fx-text-fill: white;
+    -fx-font-size: 19px;
+    -fx-font-weight: bold;
+}
+
+.brand-subtitle {
+    -fx-text-fill: #a9bad4;
+    -fx-font-size: 11px;
+}
+
+.user-label {
+    -fx-text-fill: #e6edf7;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.button-quiet {
+    -fx-background-color: #243753;
+    -fx-background-radius: 9;
+    -fx-border-color: transparent;
+    -fx-border-radius: 9;
+    -fx-padding: 9 14;
+    -fx-text-fill: #f8fafc;
+    -fx-font-size: 11px;
+    -fx-cursor: hand;
+}
+
+.button-quiet:hover {
+    -fx-background-color: #314967;
+}
+
+.button-quiet:focused {
+    -fx-border-color: #9cc5ff;
+}
+
+.top-home {
+    -fx-background-color: transparent;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+}
+
+.session-notices {
+    -fx-background-color: #243753;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-padding: 4 8;
+}
+
+.session-notices > .label {
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.session-notices .arrow {
+    -fx-background-color: white;
+}
+
+.session-notices:focused {
+    -fx-border-color: #9cc5ff;
+}
+
+.session-notice {
+    -fx-padding: 3 4;
+}
+
+.person-history-summary {
+    -fx-background-color: -sica-tint-blue;
+    -fx-background-radius: 8;
+    -fx-padding: 10 12;
+    -fx-text-fill: -sica-ink;
+}
+
+.queue-feedback {
+    -fx-text-fill: -sica-success;
+    -fx-font-weight: bold;
+}
+
+.module-navigation {
+    -fx-alignment: center-left;
+    -fx-background-color: -sica-surface;
+    -fx-border-color: transparent transparent -sica-border transparent;
+    -fx-padding: 8 30;
+}
+
+.module-menu {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-padding: 3 8;
+    -fx-cursor: hand;
+}
+
+.module-menu > .label {
+    -fx-text-fill: -sica-ink;
+    -fx-font-weight: bold;
+}
+
+.module-menu:hover {
+    -fx-background-color: -sica-tint-blue;
+}
+
+.module-menu-active {
+    -fx-background-color: #e1edfb;
+    -fx-border-color: #b4cceb;
+}
+
+.module-menu:focused {
+    -fx-border-color: -sica-focus;
+}
+
+.context-menu {
+    -fx-background-color: white;
+    -fx-background-radius: 8;
+    -fx-border-color: #dce5f0;
+    -fx-border-radius: 8;
+    -fx-padding: 5;
+}
+
+.context-menu .menu-item {
+    -fx-background-radius: 6;
+    -fx-padding: 7 11;
+}
+
+.context-menu .menu-item:focused {
+    -fx-background-color: #264a7b;
+}
+
+.workspace {
+    -fx-padding: 26 30 30 30;
+    -fx-spacing: 7;
+}
+
+.page-title {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 25px;
+    -fx-font-weight: bold;
+}
+
+.page-subtitle {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 12px;
+    -fx-padding: 0 0 11 0;
+}
+
+.notification-banner {
+    -fx-background-color: #e8f5ef;
+    -fx-background-radius: 9;
+    -fx-padding: 11 14;
+    -fx-text-fill: #18734d;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.notification-banner.notification-error {
+    -fx-background-color: -sica-danger-background;
+    -fx-text-fill: -sica-danger;
+}
+
+.notification-banner.notification-education {
+    -fx-background-color: #eaf2fc;
+    -fx-text-fill: #28466f;
+}
+
+.help-panel {
+    -fx-background-color: -sica-surface;
+    -fx-padding: 14;
+}
+
+.help-copy {
+    -fx-text-fill: -sica-muted;
+}
+
+.learning-dialog {
+    -fx-pref-width: 520;
+}
+
+.learning-card {
+    -fx-background-color: -sica-surface;
+    -fx-padding: 14 18 18;
+}
+
+.learning-eyebrow {
+    -fx-text-fill: -sica-primary;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+
+.learning-counter {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.learning-title {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 23px;
+    -fx-font-weight: bold;
+}
+
+.learning-copy {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 13px;
+}
+
+.learning-card .progress-bar {
+    -fx-pref-height: 7;
+}
+
+.learning-card .progress-bar > .track {
+    -fx-background-color: -sica-border;
+    -fx-background-radius: 5;
+}
+
+.learning-card .progress-bar > .bar {
+    -fx-background-color: -sica-primary;
+    -fx-background-radius: 5;
+}
+
+.tutorial-highlight {
+    -fx-effect: dropshadow(gaussian, rgba(53, 99, 155, 0.62), 14, 0.3, 0, 0);
+    -fx-border-color: -sica-focus;
+    -fx-border-radius: 8;
+}
+
+.content-surface {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 17;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 17;
+    -fx-padding: 14;
+}
+
+.sica-ui .scroll-bar {
+    -fx-background-color: transparent;
+    -fx-padding: 2;
+}
+
+.sica-ui .scroll-bar .thumb {
+    -fx-background-color: #b8c8dc;
+    -fx-background-radius: 6;
+}
+
+.sica-ui .scroll-bar .thumb:hover {
+    -fx-background-color: #8fa7c3;
+}
+
+.loading-state {
+    -fx-text-fill: -sica-muted;
+}
+
+.loading-state .progress-indicator {
+    -fx-progress-color: -sica-primary;
+}
+
+.home-scroll,
+.home-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.records-table {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: -sica-border;
+    -fx-cell-size: 36px;
+}
+
+.records-table .column-header,
+.records-table .filler {
+    -fx-background-color: -sica-tint-blue;
+    -fx-size: 36px;
+}
+
+.records-table .column-header .label {
+    -fx-alignment: center-left;
+    -fx-padding: 0 7;
+    -fx-text-fill: #25354d;
+}
+
+.records-table .table-cell {
+    -fx-padding: 6 6;
+}
+
+.records-table .table-row-cell:selected .table-cell .label {
+    -fx-text-fill: white;
+}
+
+.records-table .table-row-cell:selected {
+    -fx-background: -sica-primary;
+    -fx-background-color: -sica-primary;
+}
+
+.records-table .table-row-cell:empty {
+    -fx-background-color: white;
+}
+
+.records-table .table-row-cell:empty .table-cell {
+    -fx-border-color: transparent;
+}
+
+.record-selection {
+    -fx-control-inner-background: -sica-tint-blue;
+    -fx-background-radius: 8;
+    -fx-text-fill: #25354d;
+}
+
+.record-selection .content,
+.results-text .content {
+    -fx-padding: 12;
+}
+
+.home-scroll {
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.home-content {
+    -fx-padding: 0 3 14;
+    -fx-spacing: 16;
+}
+
+.content-surface.home-surface {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.home-subtitle {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 13px;
+}
+
+.home-date {
+    -fx-background-color: #eaf0f8;
+    -fx-background-radius: 9;
+    -fx-border-color: #dae4f0;
+    -fx-border-radius: 9;
+    -fx-padding: 8 12;
+    -fx-text-fill: #25354d;
+    -fx-font-size: 12px;
+}
+
+.metric-card {
+    -fx-background-color: white;
+    -fx-background-radius: 13;
+    -fx-border-color: #e5eaf2;
+    -fx-border-radius: 13;
+    -fx-padding: 10 12;
+    -fx-min-width: 160;
+    -fx-min-height: 84;
+}
+
+.metric-blue {
+    -fx-background-color: #eff6ff;
+    -fx-border-color: #d7e8ff;
+    -sica-mark: #2669c6;
+}
+
+.metric-teal {
+    -fx-background-color: #ecfdf8;
+    -fx-border-color: #d3f3e8;
+    -sica-mark: -sica-success;
+}
+
+.metric-amber {
+    -fx-background-color: #fff8e8;
+    -fx-border-color: #f8e9c2;
+    -sica-mark: #9a5b0a;
+}
+
+.metric-rose {
+    -fx-background-color: #fff1f2;
+    -fx-border-color: #f8dfe3;
+    -sica-mark: #b63048;
+}
+
+.metric-violet {
+    -fx-background-color: #f3effb;
+    -fx-border-color: #e5daf5;
+    -sica-mark: #6544a5;
+}
+
+.metric-mark {
+    -fx-min-width: 45;
+    -fx-min-height: 45;
+    -fx-alignment: center;
+    -fx-background-color: -sica-mark;
+    -fx-background-radius: 9;
+    -fx-text-fill: white;
+    -fx-font-size: 23px;
+    -fx-font-weight: bold;
+}
+
+.metric-control {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-radius: 13;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+
+.metric-control:hover,
+.metric-control:focused {
+    -fx-border-color: -sica-focus;
+}
+
+.movement-summary-item {
+    -fx-min-height: 34;
+}
+
+.movement-chart .chart-plot-background {
+    -fx-background-color: -sica-field;
+}
+
+.report-overview {
+    -fx-padding: 12 4;
+}
+
+.report-status-chart .chart-alternative-row-fill {
+    -fx-fill: transparent;
+}
+
+.movement-chart .default-color0.chart-bar,
+.movement-chart .default-color0.chart-legend-item-symbol {
+    -fx-bar-fill: #2869ad;
+}
+
+.movement-chart .default-color1.chart-bar,
+.movement-chart .default-color1.chart-legend-item-symbol {
+    -fx-bar-fill: -sica-success;
+}
+
+.metric-title {
+    -fx-text-fill: #58677d;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.metric-value {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 27px;
+    -fx-font-weight: bold;
+}
+
+.metric-detail {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 10px;
+}
+
+.quick-actions {
+    -fx-background-color: white;
+    -fx-background-radius: 13;
+    -fx-border-color: #e5eaf2;
+    -fx-border-radius: 13;
+    -fx-padding: 12 14;
+}
+
+.quick-actions > .section-title {
+    -fx-min-width: 106;
+}
+
+.quick-action-button {
+    -fx-background-color: #f5f8fc;
+    -fx-background-radius: 8;
+    -fx-border-color: #e0e7f0;
+    -fx-border-radius: 8;
+    -fx-padding: 9 12;
+    -fx-text-fill: #28466f;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.quick-action-button:hover {
+    -fx-background-color: #eaf2fc;
+    -fx-border-color: #b7cde8;
+}
+
+.quick-action-button:focused {
+    -fx-border-color: -sica-focus;
+}
+
+.access-results {
+    -fx-padding: 3 4;
+}
+
+.access-result {
+    -fx-alignment: center-left;
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 9;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 9;
+    -fx-padding: 8;
+}
+
+.access-result-action {
+    -fx-alignment: center-left;
+    -fx-min-height: 42;
+    -fx-border-width: 1;
+    -fx-border-color: -sica-border;
+    -fx-background-color: -sica-field;
+}
+
+.access-result-action:hover {
+    -fx-background-color: -sica-tint-blue;
+}
+
+.favorite-toggle {
+    -fx-min-width: 38;
+    -fx-min-height: 38;
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 8;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 8;
+    -fx-text-fill: #9a6b12;
+    -fx-font-size: 19px;
+    -fx-cursor: hand;
+}
+
+.favorite-toggle:hover {
+    -fx-background-color: #fff5d8;
+}
+
+.favorite-toggle:focused {
+    -fx-border-color: -sica-focus;
+}
+
+.action-entry, .action-exit, .action-visitor {
+    -fx-text-fill: white;
+}
+
+.action-entry { -fx-background-color: -sica-success; }
+.action-entry:hover { -fx-background-color: #115343; }
+.action-exit { -fx-background-color: #275fb0; }
+.action-exit:hover { -fx-background-color: #1d4d96; }
+.action-visitor { -fx-background-color: #6544a5; }
+.action-visitor:hover { -fx-background-color: #513385; }
+.action-approve { -fx-background-color: #e5f6ef; -fx-text-fill: -sica-success; }
+.action-approve:hover { -fx-background-color: #d0eee2; }
+.action-reject { -fx-background-color: #ffe6ea; -fx-text-fill: #882635; }
+.action-reject:hover { -fx-background-color: #fbd4dc; }
+
+.module-card {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 12;
+}
+
+.module-access { -sica-tint: #e6f0ff; -sica-accent: #2669c6; }
+.module-incidents { -sica-tint: -sica-danger-background; -sica-accent: #b63048; }
+.module-reports { -sica-tint: #e5f6ef; -sica-accent: -sica-success; }
+.module-admin { -sica-tint: #eee9fb; -sica-accent: #6544a5; }
+
+.module-header {
+    -fx-background-color: -sica-tint;
+    -fx-background-radius: 11 11 0 0;
+    -fx-padding: 11 13;
+}
+
+.module-title {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.module-open {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-radius: 5;
+    -fx-padding: 0 4 0 0;
+    -fx-cursor: hand;
+}
+
+.module-open:hover {
+    -fx-underline: true;
+}
+
+.module-open:focused {
+    -fx-border-color: -sica-focus;
+}
+
+.module-description {
+    -fx-text-fill: #41526c;
+    -fx-font-size: 11px;
+}
+
+.module-actions {
+    -fx-padding: 9 10 11;
+}
+
+.module-link {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 7;
+    -fx-border-color: #e2e9f2 #e2e9f2 #e2e9f2 -sica-accent;
+    -fx-border-width: 1 1 1 3;
+    -fx-border-radius: 7;
+    -fx-alignment: center-left;
+    -fx-padding: 7 10;
+    -fx-text-fill: #25354d;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 9;
+    -fx-min-height: 54;
+    -fx-cursor: hand;
+}
+
+.action-group {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 12;
+    -fx-padding: 10;
+}
+
+.group-companies { -sica-tint: #e6f0ff; -sica-accent: #2669c6; }
+.group-users { -sica-tint: #e5f6ef; -sica-accent: -sica-success; }
+
+.module-overview {
+    -fx-padding: 1 4 12;
+}
+
+.group-heading {
+    -fx-alignment: center-left;
+    -fx-background-color: -sica-tint;
+    -fx-background-radius: 8;
+    -fx-padding: 12;
+    -fx-min-width: 208;
+    -fx-pref-width: 228;
+    -fx-max-width: 250;
+    -fx-min-height: 74;
+}
+
+.group-icon,
+.action-icon {
+    -fx-alignment: center;
+    -fx-background-radius: 7;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.group-icon {
+    -fx-background-color: -sica-accent;
+    -fx-min-width: 36;
+    -fx-min-height: 36;
+    -fx-font-size: 21px;
+}
+
+.action-icon {
+    -fx-background-color: #2869ad;
+    -fx-min-width: 26;
+    -fx-min-height: 26;
+    -fx-font-size: 15px;
+}
+
+.action-group .module-link {
+    -fx-min-height: 68;
+    -fx-border-width: 1;
+    -fx-border-color: -sica-border;
+}
+
+.module-link.tile-create .action-icon {
+    -fx-background-color: -sica-success;
+}
+
+.module-link.tile-danger {
+    -fx-background-color: #fff4f5;
+    -fx-text-fill: -sica-danger;
+}
+
+.module-link.tile-danger .action-icon {
+    -fx-background-color: -sica-danger;
+}
+
+.module-link.tile-danger:hover {
+    -fx-background-color: -sica-danger-background;
+}
+
+.module-link:hover {
+    -fx-background-color: -sica-tint;
+}
+
+.module-link:focused {
+    -fx-border-color: -sica-accent;
+}
+
+.data-panel {
+    -fx-background-color: white;
+    -fx-background-radius: 13;
+    -fx-border-color: #e5eaf2;
+    -fx-border-radius: 13;
+    -fx-padding: 17;
+    -fx-min-width: 230;
+    -fx-min-height: 240;
+}
+
+.section-title {
+    -fx-text-fill: #1c2a40;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.panel-subtitle {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 10px;
+}
+
+.record-row {
+    -fx-border-color: transparent transparent #edf1f6 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 9 0;
+}
+
+.record-name {
+    -fx-text-fill: #25354d;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.record-detail {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+}
+
+.record-date {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+}
+
+.status-chip {
+    -fx-min-width: 66;
+    -fx-background-radius: 20;
+    -fx-padding: 5 8;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+
+.status-success {
+    -fx-background-color: #dcfce9;
+    -fx-text-fill: #18734d;
+}
+
+.status-info {
+    -fx-background-color: #e1efff;
+    -fx-text-fill: #285d9c;
+}
+
+.status-warning {
+    -fx-background-color: #fff2cc;
+    -fx-text-fill: #946200;
+}
+
+.status-danger {
+    -fx-background-color: #ffe4e6;
+    -fx-text-fill: #a33a4b;
+}
+
+.status-neutral {
+    -fx-background-color: #edf1f6;
+    -fx-text-fill: #59677a;
+}
+
+.empty-state {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 9;
+    -fx-padding: 13;
+    -fx-text-fill: #7a8798;
+    -fx-font-size: 11px;
+}
+
+.results-text {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: #e7ecf3;
+    -fx-border-radius: 12;
+    -fx-control-inner-background: white;
+    -fx-font-size: 13px;
+    -fx-text-fill: #263449;
+}
+
+.results-text .content {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+}
+
+.sica-dialog {
+    -fx-font-size: 13px;
+    -fx-background-color: -sica-surface;
+}
+
+.sica-dialog.dialog-error > .header-panel {
+    -fx-background-color: -sica-danger-background;
+}
+
+.sica-dialog.dialog-error > .header-panel .label {
+    -fx-text-fill: -sica-danger;
+}
+
+.sica-dialog.dialog-confirm > .header-panel {
+    -fx-background-color: #fff4da;
+}
+
+.operation-card {
+    -fx-alignment: top-left;
+    -fx-padding: 8;
+}
+
+.dialog-fields,
+.report-range-fields {
+    -fx-padding: 12;
+}
+
+.dialog-fields .label {
+    -fx-text-fill: -sica-ink;
+    -fx-font-weight: bold;
+}
+
+.sica-dialog > .header-panel {
+    -fx-background-color: -sica-tint-blue;
+}
+
+.sica-dialog > .header-panel .label {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.report-range-help {
+    -fx-text-fill: -sica-muted;
+    -fx-padding: 0 0 4;
+}
+
+.report-range-error {
+    -fx-text-fill: -sica-danger;
+}
+
+.report-tabs > .tab-header-area > .tab-header-background {
+    -fx-background-color: -sica-tint-blue;
+}
+
+.report-tabs .tab {
+    -fx-background-color: transparent;
+    -fx-padding: 5 11;
+}
+
+.report-tabs .tab:selected {
+    -fx-background-color: -sica-primary;
+}
+
+.report-tabs .tab .tab-label {
+    -fx-text-fill: #25354d;
+    -fx-font-weight: bold;
+}
+
+.report-tabs .tab:selected .tab-label {
+    -fx-text-fill: white;
+}
+
+.sica-dialog .text-field,
+.sica-dialog .combo-box-base,
+.visit-filters .text-field,
+.visit-filters .combo-box-base,
+.visit-filters .date-picker {
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+    -fx-border-color: -sica-border;
+    -fx-background-color: -sica-field;
+    -fx-min-height: 34;
+}
+
+.sica-dialog .text-field:focused,
+.sica-dialog .combo-box-base:focused,
+.visit-filters .text-field:focused,
+.visit-filters .combo-box-base:focused {
+    -fx-border-color: -sica-focus;
+}
+
+.sica-dialog .button {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 8;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 8;
+    -fx-text-fill: -sica-ink;
+    -fx-padding: 8 14;
+}
+
+.sica-dialog .button:default {
+    -fx-background-color: -sica-primary;
+    -fx-text-fill: white;
+}
+
+.sica-dialog .button:focused {
+    -fx-border-color: -sica-focus;
+    -fx-border-radius: 8;
+}
+
+.login-root {
+    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%,
+        #213e61 0%, #355c87 8%, #bbd0e9 8%, #d9e5f3 13%,
+        #edf3fa 20%, #e5edf7 80%, #d3e1f2 87%, #426b98 92%, #263f61 100%);
+}
+
+.login-shield {
+    -fx-fill: #e7f0fb;
+    -fx-stroke: #23486f;
+    -fx-stroke-width: 2.1;
+    -fx-stroke-line-join: round;
+}
+
+.login-brand-name {
+    -fx-text-fill: #415b78;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.login-card {
+    -fx-background-color: #fcfdff;
+    -fx-background-radius: 22;
+    -fx-effect: dropshadow(gaussian, rgba(23, 45, 75, 0.21), 28, 0.12, 0, 10);
+}
+
+.login-title {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 32px;
+    -fx-font-weight: bold;
+}
+
+.login-help {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 14px;
+}
+
+.login-field-label {
+    -fx-text-fill: #33445d;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.login-input {
+    -fx-background-color: #f8fafc;
+    -fx-background-radius: 8;
+    -fx-border-color: #bdcada;
+    -fx-border-radius: 8;
+    -fx-padding: 0 12;
+    -fx-text-fill: #1e293b;
+    -fx-prompt-text-fill: #5e6f85;
+    -fx-font-size: 13px;
+}
+
+.login-input:focused {
+    -fx-background-color: white;
+    -fx-border-color: #4386df;
+    -fx-effect: dropshadow(gaussian, rgba(59, 130, 246, 0.16), 6, 0.1, 0, 1);
+}
+
+.login-submit {
+    -fx-background-color: #215382;
+    -fx-background-radius: 8;
+    -fx-padding: 10 14;
+    -fx-text-fill: white;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.login-submit:hover {
+    -fx-background-color: #1e528d;
+}
+
+.login-submit:disabled {
+    -fx-opacity: 1;
+    -fx-background-color: #456184;
+    -fx-cursor: wait;
+}
+
+.entry-option {
+    -fx-background-color: #f8fafc;
+    -fx-background-radius: 7;
+    -fx-border-color: #bdcada;
+    -fx-border-radius: 7;
+    -fx-padding: 10 12;
+    -fx-text-fill: #25354d;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.entry-option:selected {
+    -fx-background-color: #215382;
+    -fx-border-color: transparent;
+    -fx-text-fill: white;
+}
+
+.entry-option:focused {
+    -fx-border-color: #6598d5;
+}
+
+.login-visitor {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-radius: 7;
+    -fx-padding: 5 10;
+    -fx-text-fill: #215382;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-underline: true;
+    -fx-cursor: hand;
+}
+
+.login-visitor:hover {
+    -fx-background-color: #eaf2fc;
+    -fx-background-radius: 7;
+}
+
+.login-visitor:focused {
+    -fx-border-color: #6598d5;
+}
+
+.login-submit:focused {
+    -fx-border-color: #8db9ed;
+    -fx-border-radius: 8;
+    -fx-border-width: 2;
+}
+
+.login-message {
+    -fx-text-fill: #a33a4b;
+    -fx-font-size: 11px;
+}
+
+
+/* ==========================================================================
+   Perfeccionamiento visual: tablas, formularios, breadcrumbs, estado y temas
+   ========================================================================== */
+
+.sica-ui .records-table .table-row-cell:odd {
+    -fx-background-color: #f8fafd;
+}
+
+.sica-ui .records-table .table-row-cell:even {
+    -fx-background-color: -sica-surface;
+}
+
+.sica-ui .records-table .table-row-cell:hover {
+    -fx-background-color: #edf4fc;
+}
+
+.sica-ui .records-table .table-row-cell:selected {
+    -fx-background: -sica-primary;
+    -fx-background-color: -sica-primary;
+}
+
+.sica-ui .records-table .table-row-cell:selected .table-cell {
+    -fx-text-fill: white;
+}
+
+.sica-ui .records-table .table-row-cell.row-highlighted {
+    -fx-background-color: #dff5ec;
+}
+
+.sica-ui .records-table .table-row-cell:empty {
+    -fx-background-color: -sica-surface;
+}
+
+.sica-ui .records-table .column-header .label {
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+}
+
+.table-counter {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.pagination-bar {
+    -fx-padding: 2 0 2 0;
+}
+
+.table-actions-bar {
+    -fx-padding: 4 0 2 0;
+}
+
+.detail-card {
+    -fx-background-color: -sica-tint-blue;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-padding: 10 12;
+}
+
+.detail-card-title {
+    -fx-text-fill: -sica-primary;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.empty-state-table {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 12px;
+    -fx-padding: 18;
+}
+
+.error-state-card {
+    -fx-background-color: -sica-danger-background;
+    -fx-background-radius: 12;
+    -fx-border-color: #f0c2ca;
+    -fx-border-radius: 12;
+    -fx-padding: 24 28;
+    -fx-max-width: 520;
+}
+
+.error-state-icon {
+    -fx-min-width: 38;
+    -fx-min-height: 38;
+    -fx-alignment: center;
+    -fx-background-color: -sica-danger;
+    -fx-background-radius: 19;
+    -fx-text-fill: white;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.breadcrumb-bar {
+    -fx-alignment: center-left;
+    -fx-padding: 0 0 2 0;
+}
+
+.breadcrumb-back {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 8;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 8;
+    -fx-padding: 5 11;
+    -fx-text-fill: -sica-primary;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.breadcrumb-back:hover {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: -sica-focus;
+}
+
+.breadcrumb-path {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.attention-banner {
+    -fx-background-color: #fff8e6;
+    -fx-background-radius: 13;
+    -fx-border-color: #f1dba0;
+    -fx-border-radius: 13;
+    -fx-padding: 12 16;
+    -fx-alignment: center-left;
+}
+
+.attention-badge {
+    -fx-min-width: 34;
+    -fx-min-height: 34;
+    -fx-alignment: center;
+    -fx-background-color: #b4690e;
+    -fx-background-radius: 9;
+    -fx-text-fill: white;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.attention-title {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.attention-detail {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+}
+
+.notification-bar-box {
+    -fx-background-color: #e8f5ef;
+    -fx-background-radius: 10;
+    -fx-border-color: #c2e5d4;
+    -fx-border-radius: 10;
+    -fx-padding: 9 14;
+    -fx-alignment: center-left;
+}
+
+.notification-bar-box.notification-error {
+    -fx-background-color: -sica-danger-background;
+    -fx-border-color: #edb8c1;
+}
+
+.notification-bar-box.notification-education {
+    -fx-background-color: #eaf2fc;
+    -fx-border-color: #c8dcf5;
+}
+
+.notification-bar-box.notification-info {
+    -fx-background-color: #edf5ff;
+    -fx-border-color: #cde0f7;
+}
+
+.notification-tag {
+    -fx-background-color: -sica-success;
+    -fx-background-radius: 12;
+    -fx-padding: 3 8;
+    -fx-text-fill: white;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+
+.notification-bar-box.notification-error .notification-tag {
+    -fx-background-color: -sica-danger;
+}
+
+.notification-bar-box.notification-education .notification-tag {
+    -fx-background-color: -sica-primary;
+}
+
+.notification-bar-box.notification-info .notification-tag {
+    -fx-background-color: #2669c6;
+}
+
+.notification-text {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.notification-dismiss {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -sica-muted;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-padding: 3 7;
+}
+
+.notification-dismiss:hover {
+    -fx-background-color: rgba(22, 38, 65, 0.08);
+    -fx-background-radius: 6;
+}
+
+.system-statusbar {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: -sica-border transparent transparent transparent;
+    -fx-padding: 7 24;
+    -fx-alignment: center-left;
+}
+
+.status-dot {
+    -fx-min-width: 9;
+    -fx-min-height: 9;
+    -fx-max-width: 9;
+    -fx-max-height: 9;
+    -fx-background-radius: 5;
+    -fx-background-color: -sica-success;
+}
+
+.status-dot.status-dot-warn {
+    -fx-background-color: #b4690e;
+}
+
+.status-dot.status-dot-error {
+    -fx-background-color: -sica-danger;
+}
+
+.statusbar-text {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+}
+
+.statusbar-strong {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.form-grid {
+    -fx-padding: 4 0 2 0;
+}
+
+.form-label {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.form-hint {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+}
+
+.form-time-sep {
+    -fx-text-fill: -sica-ink;
+    -fx-font-weight: bold;
+}
+
+.form-error-banner {
+    -fx-background-color: -sica-danger-background;
+    -fx-background-radius: 8;
+    -fx-border-color: #edb8c1;
+    -fx-border-radius: 8;
+    -fx-padding: 9 12;
+    -fx-text-fill: -sica-danger;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.selector-filter {
+    -fx-font-size: 12px;
+}
+
+.button-quiet-light {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 8;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 8;
+    -fx-padding: 8 13;
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 12px;
+    -fx-cursor: hand;
+}
+
+.button-quiet-light:hover {
+    -fx-background-color: -sica-tint-blue;
+}
+
+.password-toggle {
+    -fx-background-color: #edf2f8;
+    -fx-background-radius: 8;
+    -fx-border-color: #c5d3e3;
+    -fx-border-radius: 8;
+    -fx-padding: 10 12;
+    -fx-text-fill: #25354d;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.password-toggle:selected {
+    -fx-background-color: #215382;
+    -fx-border-color: transparent;
+    -fx-text-fill: white;
+}
+
+.metric-card,
+.quick-actions,
+.module-card,
+.data-panel {
+    -fx-effect: dropshadow(gaussian, rgba(22, 38, 65, 0.05), 10, 0.08, 0, 2);
+}
+
+.preset-chip {
+    -fx-background-color: -sica-tint-blue;
+    -fx-background-radius: 16;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 16;
+    -fx-padding: 5 11;
+    -fx-text-fill: -sica-primary;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.preset-chip:hover {
+    -fx-background-color: #dceafb;
+}
+
+/* ---------- Densidad compacta ---------- */
+
+.sica-ui.density-compact .topbar {
+    -fx-padding: 9 18;
+}
+
+.sica-ui.density-compact .module-navigation {
+    -fx-padding: 5 20;
+}
+
+.sica-ui.density-compact .workspace {
+    -fx-padding: 16 20 18 20;
+    -fx-spacing: 5;
+}
+
+.sica-ui.density-compact .records-table {
+    -fx-cell-size: 30px;
+}
+
+.sica-ui.density-compact .records-table .column-header,
+.sica-ui.density-compact .records-table .filler {
+    -fx-size: 30px;
+}
+
+.sica-ui.density-compact .records-table .table-cell {
+    -fx-padding: 3 5;
+}
+
+.sica-ui.density-compact .metric-card {
+    -fx-padding: 7 10;
+    -fx-min-height: 68;
+}
+
+.sica-ui.density-compact .metric-value {
+    -fx-font-size: 22px;
+}
+
+.sica-ui.density-compact .module-link {
+    -fx-min-height: 44;
+    -fx-padding: 5 8;
+}
+
+.sica-ui.density-compact .data-panel {
+    -fx-padding: 12;
+}
+
+.sica-ui.density-compact .quick-actions {
+    -fx-padding: 8 12;
+}
+
+.sica-ui.density-compact .system-statusbar {
+    -fx-padding: 5 18;
+}
+
+/* ---------- Tamaño de texto grande ---------- */
+
+.sica-ui.font-large {
+    -fx-font-size: 14px;
+}
+
+.sica-ui.font-large .page-title {
+    -fx-font-size: 28px;
+}
+
+.sica-ui.font-large .section-title {
+    -fx-font-size: 16px;
+}
+
+.sica-ui.font-large .module-title {
+    -fx-font-size: 18px;
+}
+
+.sica-ui.font-large .module-link,
+.sica-ui.font-large .quick-action-button,
+.sica-ui.font-large .record-name {
+    -fx-font-size: 14px;
+}
+
+.sica-ui.font-large .record-detail,
+.sica-ui.font-large .panel-subtitle,
+.sica-ui.font-large .page-subtitle,
+.sica-ui.font-large .statusbar-text {
+    -fx-font-size: 13px;
+}
+
+.sica-ui.font-large .records-table {
+    -fx-cell-size: 42px;
+}
+
+/* ---------- Tema oscuro institucional ---------- */
+
+.sica-ui.theme-dark {
+    -sica-navy: #0c1424;
+    -sica-primary: #4c82c4;
+    -sica-ink: #e8eef7;
+    -sica-muted: #9eb0c8;
+    -sica-background: #101929;
+    -sica-surface: #172336;
+    -sica-field: #1e2d44;
+    -sica-tint-blue: #1c2e48;
+    -sica-border: #2b3f5e;
+    -sica-focus: #6ca4e8;
+    -sica-success: #2ea382;
+    -sica-danger: #e46c7d;
+    -sica-danger-background: #3a1d26;
+    -fx-base: #172336;
+    -fx-background: #101929;
+    -fx-control-inner-background: #1e2d44;
+    -fx-text-background-color: #e8eef7;
+    -fx-text-fill: #e8eef7;
+}
+
+.sica-ui.theme-dark .label {
+    -fx-text-fill: -sica-ink;
+}
+
+.sica-ui.theme-dark .page-subtitle,
+.sica-ui.theme-dark .home-subtitle,
+.sica-ui.theme-dark .panel-subtitle,
+.sica-ui.theme-dark .record-detail,
+.sica-ui.theme-dark .record-date,
+.sica-ui.theme-dark .help-copy,
+.sica-ui.theme-dark .learning-copy,
+.sica-ui.theme-dark .learning-counter,
+.sica-ui.theme-dark .metric-title,
+.sica-ui.theme-dark .metric-detail,
+.sica-ui.theme-dark .module-description,
+.sica-ui.theme-dark .breadcrumb-path,
+.sica-ui.theme-dark .statusbar-text,
+.sica-ui.theme-dark .form-hint,
+.sica-ui.theme-dark .table-counter,
+.sica-ui.theme-dark .attention-detail {
+    -fx-text-fill: -sica-muted;
+}
+
+.sica-ui.theme-dark .metric-card,
+.sica-ui.theme-dark .quick-actions,
+.sica-ui.theme-dark .module-card,
+.sica-ui.theme-dark .data-panel,
+.sica-ui.theme-dark .action-group {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: -sica-border;
+}
+
+.sica-ui.theme-dark .metric-blue {
+    -fx-background-color: #162a45;
+    -fx-border-color: #274873;
+    -sica-mark: #3a82df;
+}
+
+.sica-ui.theme-dark .metric-teal {
+    -fx-background-color: #142f2d;
+    -fx-border-color: #245750;
+    -sica-mark: #2ea382;
+}
+
+.sica-ui.theme-dark .metric-amber {
+    -fx-background-color: #302615;
+    -fx-border-color: #5c4720;
+    -sica-mark: #c9861e;
+}
+
+.sica-ui.theme-dark .metric-rose {
+    -fx-background-color: #341c24;
+    -fx-border-color: #5f2c3b;
+    -sica-mark: #d45269;
+}
+
+.sica-ui.theme-dark .metric-violet {
+    -fx-background-color: #251e3b;
+    -fx-border-color: #46376f;
+    -sica-mark: #8767cc;
+}
+
+.sica-ui.theme-dark .module-access { -sica-tint: #1b2f4d; -sica-accent: #4c8ae0; }
+.sica-ui.theme-dark .module-incidents { -sica-tint: #381e28; -sica-accent: #d95d72; }
+.sica-ui.theme-dark .module-reports { -sica-tint: #15312e; -sica-accent: #2ea382; }
+.sica-ui.theme-dark .module-admin { -sica-tint: #261f3d; -sica-accent: #8b6cd4; }
+.sica-ui.theme-dark .group-companies { -sica-tint: #1b2f4d; -sica-accent: #4c8ae0; }
+.sica-ui.theme-dark .group-users { -sica-tint: #15312e; -sica-accent: #2ea382; }
+
+.sica-ui.theme-dark .home-date,
+.sica-ui.theme-dark .quick-action-button,
+.sica-ui.theme-dark .module-link {
+    -fx-background-color: -sica-field;
+    -fx-border-color: -sica-border;
+    -fx-text-fill: -sica-ink;
+}
+
+.sica-ui.theme-dark .quick-action-button:hover,
+.sica-ui.theme-dark .module-link:hover {
+    -fx-background-color: #273c5c;
+    -fx-border-color: -sica-focus;
+}
+
+.sica-ui.theme-dark .action-entry { -fx-background-color: #1f7d63; -fx-text-fill: white; }
+.sica-ui.theme-dark .action-exit { -fx-background-color: #2e67b5; -fx-text-fill: white; }
+.sica-ui.theme-dark .action-visitor { -fx-background-color: #6f4fb3; -fx-text-fill: white; }
+.sica-ui.theme-dark .action-approve { -fx-background-color: #183d34; -fx-text-fill: #7ce2c1; }
+.sica-ui.theme-dark .action-reject { -fx-background-color: #411f29; -fx-text-fill: #f59aa7; }
+
+.sica-ui.theme-dark .module-link.tile-danger {
+    -fx-background-color: #361d26;
+    -fx-text-fill: #f59aa7;
+}
+
+.sica-ui.theme-dark .module-menu-active {
+    -fx-background-color: #243b5c;
+    -fx-border-color: -sica-focus;
+}
+
+.sica-ui.theme-dark .context-menu {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: -sica-border;
+}
+
+.sica-ui.theme-dark .context-menu .menu-item .label {
+    -fx-text-fill: -sica-ink;
+}
+
+.sica-ui.theme-dark .records-table .table-row-cell:even {
+    -fx-background-color: -sica-surface;
+}
+
+.sica-ui.theme-dark .records-table .table-row-cell:odd {
+    -fx-background-color: #1b2940;
+}
+
+.sica-ui.theme-dark .records-table .table-row-cell:hover {
+    -fx-background-color: #253a59;
+}
+
+.sica-ui.theme-dark .records-table .table-row-cell.row-highlighted {
+    -fx-background-color: #1a4037;
+}
+
+.sica-ui.theme-dark .records-table .table-row-cell:empty {
+    -fx-background-color: -sica-surface;
+}
+
+.sica-ui.theme-dark .records-table .column-header .label {
+    -fx-text-fill: -sica-ink;
+}
+
+.sica-ui.theme-dark .record-row {
+    -fx-border-color: transparent transparent -sica-border transparent;
+}
+
+.sica-ui.theme-dark .results-text,
+.sica-ui.theme-dark .results-text .content,
+.sica-ui.theme-dark .record-selection,
+.sica-ui.theme-dark .record-selection .content {
+    -fx-background-color: -sica-field;
+    -fx-control-inner-background: -sica-field;
+    -fx-border-color: -sica-border;
+    -fx-text-fill: -sica-ink;
+}
+
+.sica-ui.theme-dark .attention-banner {
+    -fx-background-color: #302615;
+    -fx-border-color: #5c4720;
+}
+
+.sica-ui.theme-dark .notification-bar-box {
+    -fx-background-color: #15352c;
+    -fx-border-color: #245c4c;
+}
+
+.sica-ui.theme-dark .notification-bar-box.notification-education {
+    -fx-background-color: #192d4a;
+    -fx-border-color: #2c4c78;
+}
+
+.sica-ui.theme-dark .notification-bar-box.notification-info {
+    -fx-background-color: #192d4a;
+    -fx-border-color: #2c4c78;
+}
+
+.sica-ui.theme-dark .report-tabs .tab .tab-label {
+    -fx-text-fill: -sica-ink;
+}
+
+.sica-ui.theme-dark .status-success { -fx-background-color: #164436; -fx-text-fill: #85ebcb; }
+.sica-ui.theme-dark .status-info { -fx-background-color: #1a375e; -fx-text-fill: #98c7ff; }
+.sica-ui.theme-dark .status-warning { -fx-background-color: #473512; -fx-text-fill: #ffd479; }
+.sica-ui.theme-dark .status-danger { -fx-background-color: #4a1f2b; -fx-text-fill: #ff9eab; }
+.sica-ui.theme-dark .status-neutral { -fx-background-color: #273449; -fx-text-fill: #c6d3e5; }
+
+.sica-ui.theme-dark .sica-dialog.dialog-confirm > .header-panel {
+    -fx-background-color: #3a2e16;
+}
+
+.sica-ui.theme-dark .text-field,
+.sica-ui.theme-dark .password-field,
+.sica-ui.theme-dark .text-area,
+.sica-ui.theme-dark .combo-box-base,
+.sica-ui.theme-dark .date-picker,
+.sica-ui.theme-dark .spinner {
+    -fx-background-color: -sica-field;
+    -fx-border-color: -sica-border;
+    -fx-text-fill: -sica-ink;
+    -fx-prompt-text-fill: #7f94b0;
+}
+
+.sica-ui.theme-dark .chart-legend {
+    -fx-background-color: transparent;
+}
+
+.sica-ui.theme-dark .axis-label,
+.sica-ui.theme-dark .axis-tick-mark,
+.sica-ui.theme-dark .chart-legend-item {
+    -fx-text-fill: -sica-ink;
+}
+
+.sica-ui.theme-dark .scroll-bar .thumb {
+    -fx-background-color: #3a5070;
+}
+
+.sica-ui.theme-dark .scroll-bar .thumb:hover {
+    -fx-background-color: #506c96;
+}
+
+.sica-ui .topbar {
+    -fx-padding: 12 18;
+}
+
+.sica-ui .button-quiet {
+    -fx-padding: 8 11;
+}
