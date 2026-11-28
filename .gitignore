@@ -1,3 +1,4 @@
 /target/
 /.env
+/.sica-demo.properties
 /src/main/resources/config.properties

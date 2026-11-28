@@ -9,6 +9,7 @@
     <artifactId>sica</artifactId>
     <version>1.0-SNAPSHOT</version>
 
+    <!-- Versiones compartidas y configuración del compilador. -->
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
@@ -18,6 +19,7 @@
         <junit.jupiter.version>5.13.4</junit.jupiter.version>
     </properties>
 
+    <!-- Bibliotecas de interfaz, persistencia, autenticación y pruebas. -->
     <dependencies>
         <dependency>
             <groupId>com.mysql</groupId>
@@ -43,6 +45,7 @@
         </dependency>
     </dependencies>
 
+    <!-- Complementos que compilan, prueban y ejecutan la aplicación. -->
     <build>
         <plugins>
             <plugin>
