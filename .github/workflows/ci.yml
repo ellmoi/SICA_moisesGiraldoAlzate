@@ -1,0 +1,34 @@
+name: Verificación de SICA
+
+on:
+  push:
+    branches: [main, develop, 'release/**', 'hotfix/**']
+  pull_request:
+    branches: [main, develop, 'release/**', 'hotfix/**']
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compilar, probar y verificar el paquete
+        run: mvn -B -Dsica.demo.smoke=false clean verify
+      - name: Guardar resultados de JUnit
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-junit
+          path: target/surefire-reports/TEST-*.xml
+          if-no-files-found: ignore
+          retention-days: 7
