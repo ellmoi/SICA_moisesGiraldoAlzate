@@ -1,3 +1,14 @@
+## Cuentas de demostración
+
+> **Solo para desarrollo local.** No utilizar estas credenciales en producción.
+
+| Rol | Correo | Contraseña |
+| --- | --- | --- |
+| Superusuario | `admin@sica.local` | `SicaDemo2026!` |
+| Supervisor de Seguridad | `supervisor@sica.local` | `SicaDemo2026!` |
+| Guarda de Seguridad | `guarda@sica.local` | `SicaDemo2026!` |
+| Funcionario de Empresa | `funcionario@sica.local` | `SicaDemo2026!` |
+
 <div align="center">
 
 # SICA
@@ -13,7 +24,7 @@
   <img src="https://img.shields.io/badge/JavaFX-21.0.6-264a7b?style=for-the-badge" alt="JavaFX 21"/>
   <img src="https://img.shields.io/badge/MySQL-8.0-176b56?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL 8"/>
   <img src="https://img.shields.io/badge/Seguridad-RBAC%20%2B%20BCrypt-6544a5?style=for-the-badge" alt="RBAC y BCrypt"/>
-  <img src="https://img.shields.io/badge/JUnit%205-69%20pruebas%20OK-18734d?style=for-the-badge&logo=junit5&logoColor=white" alt="69 pruebas JUnit 5"/>
+  <img src="https://img.shields.io/badge/JUnit%205-96%20pruebas%20OK-18734d?style=for-the-badge&logo=junit5&logoColor=white" alt="96 pruebas JUnit 5"/>
 </p>
 
 <p>
@@ -354,16 +365,31 @@ erDiagram
 
 ## 9. Datos de demostración y guía paso a paso
 
+En el equipo de la demostración, SICA precarga los campos al elegir uno de los cuatro espacios cuando la configuración local `.sica-demo.properties` está habilitada. Pulsa **Iniciar sesión** para autenticar la cuenta. El espacio de visitantes abre la consulta por documento y QR. Consulta cómo habilitar o deshabilitar la precarga y probar el flujo en [Modo demo y consulta para visitantes](docs/demo-y-consulta-visitante.md).
+
 ### Cuentas de desarrollo (`data.sql`)
 
-> **Solo para desarrollo local.** No utilizar estas credenciales en producción.
+Consulta las [cuentas de demostración](#cuentas-de-demostración) al principio de este documento.
 
-| Rol | Correo | Contraseña temporal |
-|---|---|---|
-| Superusuario | `admin@sica.local` | `SicaDemo2026!` |
-| Supervisor de Seguridad | `supervisor@sica.local` | `SicaDemo2026!` |
-| Guarda de Seguridad | `guarda@sica.local` | `SicaDemo2026!` |
-| Funcionario de Empresa | `funcionario@sica.local` | `SicaDemo2026!` |
+Abre SICA con `mvn javafx:run` y elige un espacio. La elección orienta el
+formulario. La cuenta autenticada y sus permisos en MySQL determinan el
+panel y las operaciones disponibles. Si elegiste otro espacio, Inicio
+indica cuál abrió la aplicación.
+
+| Espacio | Prioridad en Inicio |
+|---|---|
+| Administración | Empresas, cuentas registradas y cuentas activas. |
+| Supervisión de Seguridad | Incidentes del día y salidas regularizadas. |
+| Vigilancia | Verificación por documento, ocupación y movimientos de portería. |
+| Funcionario de Empresa | Bandeja asignada y próximas visitas aprobadas a su cargo. |
+| Información para visitantes | Orientación para presentarse en portería. |
+
+Para demostrar la concurrencia, ejecuta `mvn javafx:run` en dos terminales,
+o usa **APP · SICA JavaFX** y **APP · Segunda sesión SICA** en VS Code.
+Inicia sesión como guarda en una ventana y como funcionario en la otra.
+Registra un invitado no anunciado en portería y procesa la solicitud en
+la bandeja del anfitrión. Ambas sesiones usan la misma configuración local.
+**Ayuda** permite repetir el tutorial del espacio autenticado.
 
 ### Documentos clave para demostrar escenarios
 
@@ -386,20 +412,37 @@ erDiagram
 
 ---
 
-## 10. Pruebas automatizadas
+## 10. Identificación facial asistida, carnés empresariales y códigos QR
 
-La suite de JUnit 5 cubre **69 pruebas unitarias** sin fallos (`mvn test`):
+SICA incorpora un **Centro unificado de identificación** en *Control de acceso* con cuatro mecanismos que conducen **todos** al mismo flujo centralizado (`IdentificacionAccesoService` → `PersonaService` / `VisitaService` / `AutorizacionService`), sin duplicar reglas de negocio ni alterar el esquema de MySQL:
 
-| Módulo de pruebas | Pruebas | Cobertura principal |
+| Funcionalidad | Estado real | Alcance y medidas de seguridad |
 |---|---|---|
-| `application` (`Autenticacion`, `Autorizacion`, `Empresa`, `Persona`, `Usuario`, `Visita`, `Incidente`, `Reporte`) | 46 | BCrypt, RBAC, 4 flujos obligatorios, concurrencia, entrada duplicada, bloqueos y auditoría |
-| `infrastructure.persistence` (`JdbcAuditoriaTransaccionTest`) | 4 | Atomicidad de transacciones con auditoría y rollback ante errores |
-| `presentation.console` (`ConsolaSicaTest`, `NotificadorConsolaTest`) | 5 | Menú dinámico por permisos y avisos por terminal |
-| `presentation.gui` (`CatalogoOperacionesSicaTest`, `NotificadorGuiTest`, `PreferenciasAprendizajeTest`, `PreferenciasVisualesTest`) | 14 | Búsqueda `Ctrl+K`, filtrado RBAC, deduplicación, manejo de fallos DB, tutorial, favoritos y preferencias visuales |
+| **Búsqueda por documento** | **Implementada y verificada** | Alternativa manual permanente; consulta estado de acceso, presencia, último movimiento y visitas aprobadas. |
+| **Carnés empresariales digitales y lectura por teclado** | **Implementada y verificada** *(lector físico pendiente de hardware)* | Formato `SICACARNE:V1:<documento>` compatible con lectores de barras/QR tipo teclado (*keyboard wedge*, envío automático con `Enter`) e ingreso manual. Vista de carné digital desde *Personas* y la ficha identificada con foto/monograma, empresa, tipo, estado vigente y QR real sin contraseñas ni vigencias inventadas. |
+| **Códigos QR firmados para visitas (Escenario A)** | **Implementada y verificada** *(escáner físico pendiente de hardware)* | Generación de QR ISO/IEC 18004 en `Canvas` JavaFX puro sin dependencias externas. Token opaco `SICAQR1.<carga>.<hmac>` firmado con **HMAC-SHA256** (sin datos personales sensibles, con expiración y verificación en tiempo constante). Valida en vivo contra MySQL que la persona siga `Activo` y la visita siga `Aprobado` (detecta manipulación, expiración, rechazo y reutilización tras ingreso/cierre). Configura opcionalmente `SICA_QR_SECRET` (>= 16 caracteres) para persistir la firma entre reinicios. |
+| **Identificación facial asistida (1:1)** | **Implementada pendiente de hardware / SDK nativo** *(sin biometría falsa)* | Flujo 1:1 con **consentimiento explícito**, aviso de datos sensibles (**Ley 1581 de 2012 — Colombia**), guía de encuadre e iluminación, referencia visual informativa y confirmación del operador. **No inventa porcentajes de coincidencia**, no hace vigilancia facial masiva ni almacena imágenes/plantillas biométricas. La integración de cámara en vivo y motor biométrico requiere autorización previa de una librería nativa/SDK. |
+| **Escaneo desde teléfono del visitante (Escenario B)** | **Propuesta técnica pendiente de autorización** | JavaFX de escritorio no publica interfaz web para teléfonos y MySQL no debe exponerse a Internet. Para habilitar Escenario B se propone un microservicio HTTPS aislado en red interna que únicamente cree avisos de llegada pendientes (nunca auto-autorización), sujeto a aprobación de arquitectura. |
+| **Gestión independiente de vigencia/revocación de carnés** | **Propuesta de esquema pendiente de autorización** | El esquema obligatorio actual vincula la vigencia del carné al estado de acceso de `personas`. Si se autoriza ciclo de vida independiente, se requerirá una tabla `carnes_empresariales` (`id`, `persona_id`, `codigo_carne`, `fecha_emision`, `fecha_vencimiento`, `estado`). |
+
+> **Principio fundamental:** Ningún rostro, carné ni código QR concede ingreso automáticamente. Antes de confirmar una entrada, SICA verifica identidad, estado `Activo`, ausencia de prohibición, visita `Aprobado`, presencia previa (cierre automático de salida olvidada), permisos RBAC y auditoría atómica.
 
 ---
 
-## 11. Git Flow y Conventional Commits
+## 11. Pruebas automatizadas
+
+La suite de JUnit 5 incluye **95 pruebas que se ejecutan por defecto** con `mvn test` y una prueba de integración opcional que autentica las cuatro cuentas de demostración en JavaFX contra MySQL.
+
+| Módulo de pruebas | Cobertura principal |
+|---|---|
+| `application` (`Autenticacion`, `Autorizacion`, `Empresa`, `Persona`, `Usuario`, `Visita`, `Incidente`, `Reporte`, `CredencialQr`, `IdentificacionAcceso`) | BCrypt, RBAC, 4 flujos obligatorios, concurrencia, QR firmado/manipulado/expirado/reutilizado, carnés, consentimiento facial 1:1, bloqueos, persistencia y auditoría |
+| `infrastructure.persistence` (`JdbcAuditoriaTransaccionTest`) | Atomicidad de transacciones con auditoría y rollback ante errores |
+| `presentation.console` (`ConsolaSicaTest`, `NotificadorConsolaTest`) | Menú dinámico por permisos y avisos por terminal |
+| `presentation.gui` (`CatalogoOperacionesSicaTest`, `NotificadorGuiTest`, `PreferenciasAprendizajeTest`, `PreferenciasVisualesTest`, `GeneradorQrSicaTest`) | Búsqueda `Ctrl+K`, filtrado RBAC, deduplicación, tutorial, favoritos, preferencias visuales, matrices QR ISO y diagnóstico honesto de cámara |
+
+---
+
+## 12. Git Flow y Conventional Commits
 
 - `main`: rama estable de entrega.
 - `develop`: rama principal de integración.
@@ -412,4 +455,6 @@ La suite de JUnit 5 cubre **69 pruebas unitarias** sin fallos (`mvn test`):
 
 - Las preferencias visuales, favoritos, accesos recientes y estado del tutorial se guardan localmente mediante `java.util.prefs.Preferences` (por usuario y equipo) para no modificar el esquema relacional de MySQL.
 - Las notificaciones entre sesiones funcionan mediante sondeo periódico a MySQL cada 2 segundos, sin servidor push ni WebSockets.
+- El indicador de sincronización se actualiza tras una consulta completada. Cuando el guarda no tiene solicitudes en seguimiento, el sondeo no modifica ese indicador.
+- El ingreso vuelve a validar la restricción de la persona dentro de la transacción, con su fila bloqueada, antes de cambiar la visita o registrar auditoría.
 - En modo consola, si la terminal no provee `System.console()`, la contraseña escrita puede mostrarse en pantalla.

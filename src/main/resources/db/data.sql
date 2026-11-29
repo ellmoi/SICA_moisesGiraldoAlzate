@@ -1,3 +1,4 @@
+-- Carga los catálogos iniciales, las cuentas ficticias y los escenarios de demostración.
 USE sica_zona_acme;
 
 START TRANSACTION;
@@ -45,6 +46,7 @@ VALUES
     ('generar_reporte_auditoria', 'Consultar y generar reportes de auditoria')
 ON DUPLICATE KEY UPDATE nombre_permiso = permisos.nombre_permiso;
 
+-- Vincula los permisos iniciales con los roles según la configuración de arranque.
 INSERT INTO rol_permisos (rol_id, permiso_id)
 SELECT r.id, p.id
 FROM roles r
@@ -93,6 +95,7 @@ WHERE @sica_roles_iniciales = 1 AND (
    )
 ON DUPLICATE KEY UPDATE rol_id = VALUES(rol_id);
 
+-- Los estados de acceso pertenecen a la persona. Los estados de visita describen cada solicitud.
 INSERT INTO persona_estados_acceso (nombre_estado)
 VALUES
     ('Activo'),
@@ -336,6 +339,7 @@ WHERE v.fecha_entrada IS NOT NULL
       SELECT 1 FROM incidentes i WHERE i.visita_id = v.id AND i.descripcion LIKE '[Demo]%'
   );
 
+-- Simula eventos asociados a las visitas e incidentes de demostración para probar los reportes.
 INSERT INTO bitacora_auditoria (usuario_id, fecha_hora, accion_realizada, tabla_afectada,
                                 registro_id_afectado, detalles)
 SELECT u.id, eventos.fecha, eventos.accion, eventos.tabla, eventos.registro, eventos.detalle
