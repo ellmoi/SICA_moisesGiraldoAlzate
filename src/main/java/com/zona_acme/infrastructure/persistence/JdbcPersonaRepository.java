@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+/** Traduce entre filas de personas y sus fichas de dominio, incluidas sus relaciones. */
 public final class JdbcPersonaRepository implements PersonaRepository {
     private static final String SELECT_COLUMNS =
             "SELECT p.id, p.nombre, p.documento_identidad, p.empresa_id, "

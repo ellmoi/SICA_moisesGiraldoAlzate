@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
+/** Valida permisos y coordina el mantenimiento auditado de las empresas. */
 public final class EmpresaService {
     private final EmpresaRepository empresaRepository;
     private final AutorizacionService autorizacionService;

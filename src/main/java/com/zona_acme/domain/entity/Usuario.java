@@ -1,5 +1,6 @@
 package com.zona_acme.domain.entity;
 
+/** Representa una cuenta interna con su rol, estado activo y hash de contraseña. */
 public record Usuario(
         Integer id,
         String nombre,

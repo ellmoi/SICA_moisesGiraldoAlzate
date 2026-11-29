@@ -5,6 +5,7 @@ import com.zona_acme.domain.entity.Persona;
 import java.util.List;
 import java.util.Optional;
 
+/** Define cómo localizar personas por documento y conservar sus cambios. */
 public interface PersonaRepository {
     Optional<Persona> buscarPorId(int id);
 

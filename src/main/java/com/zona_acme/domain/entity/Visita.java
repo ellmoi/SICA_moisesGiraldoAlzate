@@ -2,6 +2,7 @@ package com.zona_acme.domain.entity;
 
 import java.time.LocalDateTime;
 
+/** Reúne la programación, el estado y las fechas efectivas de una visita. */
 public record Visita(
         Integer id,
         Persona persona,

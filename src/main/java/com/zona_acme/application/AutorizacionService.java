@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** Consulta el estado actual de la cuenta y calcula los permisos efectivos de su rol. */
 public final class AutorizacionService {
     private final PermisoRepository permisoRepository;
     private final UsuarioRepository usuarioRepository;
@@ -36,6 +37,7 @@ public final class AutorizacionService {
         }
     }
 
+    // Consulta la cuenta vigente para aplicar cambios de rol o desactivaciones posteriores al inicio de sesión.
     public Set<String> permisosDe(Usuario usuario) {
         if (usuario == null) {
             throw new SecurityException("Acceso denegado: no hay un usuario autenticado.");

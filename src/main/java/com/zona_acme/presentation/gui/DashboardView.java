@@ -90,6 +90,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
+/** Organiza las pantallas y acciones del usuario autenticado. Los servicios validan los permisos de cada operación. */
 final class DashboardView extends BorderPane {
     private static final DateTimeFormatter FECHA_HORA =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -125,12 +126,16 @@ final class DashboardView extends BorderPane {
             List<Persona> personas,
             List<Visita> visitas,
             List<Incidente> incidentes,
-            List<Visita> misPendientes) {}
+            List<Visita> misPendientes,
+            Integer numeroEmpresas,
+            List<Usuario> usuarios) {}
 
     private record FiltroPersonasEstado(String texto, String tipo, String acceso, Object claveSeleccion, int pagina) {}
 
     private final Stage stage;
     private final Usuario actor;
+    private final EspacioTrabajo espacioTrabajo;
+    private String avisoEspacio;
     private final ServiciosSica servicios;
     private final Runnable cerrarSesion;
     private final Set<String> permisos;
@@ -188,6 +193,7 @@ final class DashboardView extends BorderPane {
             Stage stage, Usuario actor, ServiciosSica servicios, Runnable cerrarSesion) {
         this.stage = Objects.requireNonNull(stage);
         this.actor = Objects.requireNonNull(actor);
+        espacioTrabajo = EspacioTrabajo.deRol(actor.rol().nombre());
         this.servicios = Objects.requireNonNull(servicios);
         this.cerrarSesion = Objects.requireNonNull(cerrarSesion);
         permisos = Set.copyOf(servicios.autorizacion().permisosDe(actor));
@@ -217,7 +223,7 @@ final class DashboardView extends BorderPane {
 
     private void construirVista() {
         TemaSica.aplicar(this, configuracionVisual);
-        getStyleClass().add("dashboard-root");
+        getStyleClass().addAll("dashboard-root", espacioTrabajo.estilo);
         crearBarraModulos();
         setTop(new VBox(crearEncabezado(), barraModulos));
         setCenter(crearPanelPrincipal());
@@ -229,16 +235,21 @@ final class DashboardView extends BorderPane {
         marca.getStyleClass().add("brand-mark");
         Label nombreProducto = new Label("SICA");
         nombreProducto.getStyleClass().add("brand-name");
-        Label zona = new Label("Zona Acme | Control de acceso");
+        Label zona = new Label(espacioTrabajo == EspacioTrabajo.SUPERVISION ? "Supervisión" : espacioTrabajo.titulo);
         zona.getStyleClass().add("brand-subtitle");
+        zona.setTooltip(new Tooltip(espacioTrabajo.titulo));
         VBox titulo = new VBox(2, nombreProducto, zona);
         HBox marcaCompleta = new HBox(12, marca, titulo);
         marcaCompleta.setAlignment(Pos.CENTER_LEFT);
 
-        Label usuario = new Label(actor.nombre() + " · " + actor.rol().nombre());
+        Label usuario = new Label(actor.nombre());
         usuario.getStyleClass().add("user-label");
         usuario.setMinWidth(0);
         usuario.setTooltip(new Tooltip(actor.nombre() + " · " + actor.rol().nombre()));
+        Label rolVisible = new Label(actor.rol().nombre());
+        rolVisible.getStyleClass().add("brand-subtitle");
+        rolVisible.setMinWidth(0);
+        VBox identidad = new VBox(2, usuario, rolVisible);
 
         Button inicio = new Button("Inicio");
         inicio.getStyleClass().addAll("button-quiet", "top-home");
@@ -294,7 +305,7 @@ final class DashboardView extends BorderPane {
                 botonPreferencias,
                 botonAyuda,
                 botonPantallaCompleta,
-                usuario,
+                identidad,
                 salir);
         encabezado.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(espacio, Priority.ALWAYS);
@@ -369,6 +380,90 @@ final class DashboardView extends BorderPane {
             MenuItem item = new MenuItem(descripcion);
             item.setOnAction(event -> navegar(numero));
             menu.getItems().add(item);
+        }
+        MenuButton menuAcceso = menusModulo.get(Modulo.ACCESO);
+        if (menuAcceso != null && puedeUsarCentroIdentificacion()) {
+            MenuItem centro = new MenuItem("Centro de identificación (Facial / Carné / QR / Documento)");
+            centro.setOnAction(event -> mostrarCentroIdentificacion());
+            menuAcceso.getItems().add(1, centro);
+        }
+    }
+
+    private boolean puedeUsarCentroIdentificacion() {
+        return permisos.contains("consultar_persona") && permisos.contains("consultar_visita");
+    }
+
+    private void mostrarCentroIdentificacion() {
+        if (!puedeUsarCentroIdentificacion()) {
+            mostrarError("Tu cuenta no tiene permisos para consultar personas y visitas en el centro de identificación.");
+            return;
+        }
+        opcionEnCurso = 7;
+        mostrarEntornoOperativo(Modulo.ACCESO);
+        tituloVista.setText("Centro unificado de identificación");
+        subtituloVista.setText("Identificación facial asistida (1:1), escaneo de carné, código QR firmado y búsqueda por documento.");
+        registrarVistaNavegable("Inicio  ›  Control de acceso  ›  Centro de identificación",
+                this::mostrarCentroIdentificacion);
+
+        ScrollPane centro = CentroIdentificacionView.construirCentro(
+                stage,
+                actor,
+                permisos,
+                servicios,
+                ServicioCamaraSica.porDefecto(),
+                () -> configuracionVisual,
+                new CentroIdentificacionView.AccionesCentro() {
+                    @Override
+                    public void abrirHistorial(Persona persona) {
+                        mostrarHistorialPersonaAsync(persona);
+                    }
+
+                    @Override
+                    public void solicitarInvitadoNoAnunciado() {
+                        registrarInvitadoNoAnunciadoAsync();
+                    }
+
+                    @Override
+                    public void solicitarPaseTemporal(Persona trabajador) {
+                        registrarPaseTemporalAsync(trabajador);
+                    }
+
+                    @Override
+                    public void notificarInfo(String mensaje) {
+                        mostrarNotificacionInformativa(mensaje);
+                    }
+
+                    @Override
+                    public void notificarCritica(String mensaje) {
+                        mostrarNotificacionCritica(mensaje, null);
+                    }
+
+                    @Override
+                    public void reportarActividad(String descripcion) {
+                        actualizarActividad(descripcion);
+                    }
+                });
+        contenido.getChildren().setAll(centro);
+        mostrarNotaEducativaUnica(
+                "CENTRO_IDENTIFICACION",
+                "Centro de identificación: elige facial 1:1, carné, QR o documento; "
+                        + "todos validan acceso vigente y auditoría en MySQL.");
+    }
+
+    private void mostrarNotaEducativaUnica(String clave, String texto) {
+        try {
+            PreferenciasAprendizaje prefs = preferenciasAprendizaje();
+            if (prefs.moduloVisitado(actor.id(), clave)) {
+                return;
+            }
+            if (cajaNotificacion.isVisible() && (severidadVisible == SeveridadNotificacion.OPERATIVA
+                    || severidadVisible == SeveridadNotificacion.CRITICA)) {
+                return;
+            }
+            prefs.registrarModuloVisitado(actor.id(), clave);
+            mostrarBanner(SeveridadNotificacion.EDUCATIVA, texto, null, null, 7);
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException ignored) {
+            // La nota educativa local nunca interrumpe operaciones de acceso.
         }
     }
 
@@ -1894,6 +1989,14 @@ final class DashboardView extends BorderPane {
             historial.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
             tabla.agregarAccionContextual(historial);
         }
+        Button carne = crearBotonSecundario("Ver carné digital", () -> {
+            Persona sel = tabla.tabla().getSelectionModel().getSelectedItem();
+            if (sel != null) {
+                CentroIdentificacionView.mostrarCarneDigital(stage, configuracionVisual, sel);
+            }
+        });
+        carne.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+        tabla.agregarAccionContextual(carne);
         if (opcionesMenu.containsKey(23)) {
             tabla.agregarAccionContextual(crearBotonSecundario("+ Registrar persona", this::crearPersonaAsync));
         }
@@ -2162,6 +2265,18 @@ final class DashboardView extends BorderPane {
                 tabla.agregarAccionContextual(incidente);
             }
             if (opcionesMenu.containsKey(2)) {
+                Button verQr = crearBotonSecundario("Ver credencial QR", () -> {
+                    Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
+                    if (v != null) {
+                        CentroIdentificacionView.mostrarCredencialQrVisita(
+                                stage, configuracionVisual, v, servicios.credencialesQr());
+                    }
+                });
+                verQr.disableProperty().bind(Bindings.createBooleanBinding(() -> {
+                    Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
+                    return v == null || v.estado() != Visita.EstadoVisita.APROBADO;
+                }, tabla.tabla().getSelectionModel().selectedItemProperty()));
+                tabla.agregarAccionContextual(verQr);
                 tabla.agregarAccionContextual(crearAccesoOcupacion("Ocupación registrada"));
             }
         }
@@ -2557,8 +2672,19 @@ final class DashboardView extends BorderPane {
         if (modulo == Modulo.ACCESO && opcionesMenu.containsKey(7)) {
             pagina.getChildren().add(crearBusquedaPorteria());
         }
-        if (modulo == Modulo.ACCESO && opcionesMenu.containsKey(2)) {
-            pagina.getChildren().add(crearAccesoOcupacion("Consultar ocupación registrada"));
+        if (modulo == Modulo.ACCESO && (puedeUsarCentroIdentificacion() || opcionesMenu.containsKey(2))) {
+            FlowPane accesosEspeciales = new FlowPane(10, 8);
+            if (puedeUsarCentroIdentificacion()) {
+                Button centro = crearBotonSecundario(
+                        "Centro de identificación (Facial · Carné · QR · Documento)",
+                        this::mostrarCentroIdentificacion);
+                centro.getStyleClass().add("action-entry");
+                accesosEspeciales.getChildren().add(centro);
+            }
+            if (opcionesMenu.containsKey(2)) {
+                accesosEspeciales.getChildren().add(crearAccesoOcupacion("Consultar ocupación registrada"));
+            }
+            pagina.getChildren().add(accesosEspeciales);
         }
         if (modulo == Modulo.ADMINISTRACION && datosAdmin != null) {
             FlowPane indicadores = new FlowPane(12, 12);
@@ -2711,13 +2837,18 @@ final class DashboardView extends BorderPane {
         boolean puedeVerVisitas = permisos.contains("consultar_visita");
         boolean puedeVerIncidentes = permisos.contains("consultar_incidente");
         boolean puedeAprobar = permisos.contains("aprobar_visita");
+        boolean administracion = espacioTrabajo == EspacioTrabajo.ADMINISTRACION;
 
         cargarVistaAsincrona("Cargando tu panel de control…",
                 () -> new DatosInicio(
                         puedeVerPersonas ? servicios.personas().buscarTodas(actor) : List.of(),
                         puedeVerVisitas ? servicios.visitas().buscarTodas(actor) : List.of(),
                         puedeVerIncidentes ? servicios.incidentes().buscarTodos(actor) : List.of(),
-                        puedeAprobar ? servicios.visitas().buscarPendientesDeAprobacion(actor) : List.of()),
+                        puedeAprobar ? servicios.visitas().buscarPendientesDeAprobacion(actor) : List.of(),
+                        administracion && permisos.contains("consultar_empresa")
+                                ? servicios.empresas().buscarTodas(actor).size() : null,
+                        administracion && permisos.contains("consultar_usuario")
+                                ? servicios.usuarios().buscarTodos(actor) : List.of()),
                 datos -> renderizarInicio(datos, puedeVerPersonas, puedeVerVisitas, puedeVerIncidentes),
                 this::mostrarInicioAsync);
     }
@@ -2741,15 +2872,22 @@ final class DashboardView extends BorderPane {
         VBox pagina = new VBox(16);
         pagina.getStyleClass().add("home-content");
         pagina.getChildren().add(crearCabeceraInicio());
+        if (avisoEspacio != null) {
+            Label aviso = new Label(avisoEspacio);
+            aviso.setWrapText(true);
+            aviso.getStyleClass().add("workspace-switch-note");
+            pagina.getChildren().add(aviso);
+        }
+        Node prioridad = crearPrioridadEspacio(datos);
+        if (prioridad != null) {
+            pagina.getChildren().add(prioridad);
+        }
 
         Node atencion = crearPanelAtencionPersonalizado(misPendientes, dentro, aprobadas, prohibidas);
         if (atencion != null) {
             pagina.getChildren().add(atencion);
         }
 
-        if (opcionesMenu.containsKey(7) && "Guarda de Seguridad".equals(actor.rol().nombre())) {
-            pagina.getChildren().add(crearBusquedaPorteria());
-        }
 
         HBox metricas = new HBox(14);
         if (puedeVerPersonas) {
@@ -2824,6 +2962,83 @@ final class DashboardView extends BorderPane {
         contenido.getChildren().setAll(desplazamiento);
     }
 
+    void informarEspacioElegido(EspacioTrabajo elegido) {
+        if (elegido != null && elegido != espacioTrabajo) {
+            avisoEspacio = "Elegiste " + elegido.titulo + ". Tu cuenta pertenece a "
+                    + actor.rol().nombre() + " y abrió " + espacioTrabajo.titulo + ".";
+        }
+    }
+
+    private Node crearPrioridadEspacio(DatosInicio datos) {
+        return switch (espacioTrabajo) {
+            case ADMINISTRACION -> crearResumenAdministracion(datos);
+            case SUPERVISION -> crearResumenSupervision(datos);
+            case VIGILANCIA -> opcionesMenu.containsKey(7) ? crearBusquedaPorteria() : null;
+            case FUNCIONARIO -> crearAgendaFuncionario(datos);
+            default -> null;
+        };
+    }
+
+    private Node crearResumenAdministracion(DatosInicio datos) {
+        HBox indicadores = new HBox(12);
+        if (datos.numeroEmpresas() != null) {
+            indicadores.getChildren().add(enlazarMetrica(crearMetrica("Empresas", "▦",
+                    datos.numeroEmpresas().toString(), null, "metric-violet"),
+                    true, "Consultar empresas", () -> navegar(15)));
+        }
+        if (permisos.contains("consultar_usuario")) {
+            long activos = datos.usuarios().stream().filter(Usuario::estaActivo).count();
+            indicadores.getChildren().add(enlazarMetrica(crearMetrica("Usuarios", "◎",
+                    Integer.toString(datos.usuarios().size()), activos + " activos", "metric-blue"),
+                    true, "Consultar usuarios", () -> navegar(19)));
+        }
+        return indicadores.getChildren().isEmpty() ? null : indicadores;
+    }
+
+    private Node crearResumenSupervision(DatosInicio datos) {
+        HBox indicadores = new HBox(12);
+        if (permisos.contains("consultar_incidente")) {
+            long hoy = datos.incidentes().stream().filter(i -> ocurreEnFecha(i.fecha(), LocalDate.now())).count();
+            indicadores.getChildren().add(enlazarMetrica(crearMetrica("Incidentes de hoy", "!",
+                    Long.toString(hoy), null, "metric-rose"), true, "Consultar incidentes", () -> navegar(12)));
+        }
+        if (opcionesMenu.containsKey(2)) {
+            var cerrado = Visita.EstadoVisita.CERRADA_POR_SISTEMA_SALIDA_OLVIDADA;
+            long cierres = datos.visitas().stream().filter(v -> v.estado() == cerrado).count();
+            indicadores.getChildren().add(enlazarMetrica(crearMetrica("Salidas regularizadas", "↪",
+                    Long.toString(cierres), null, "metric-blue"),
+                    true, "Consultar cierres automáticos", () -> filtrarVisitasInicio(cerrado.nombreEnCatalogo())));
+        }
+        return indicadores.getChildren().isEmpty() ? null : indicadores;
+    }
+
+    private Node crearAgendaFuncionario(DatosInicio datos) {
+        if (!opcionesMenu.containsKey(2) && !opcionesMenu.containsKey(4)) {
+            return null;
+        }
+        FlowPane acciones = new FlowPane(8, 8);
+        agregarAtajo(acciones, "Prerregistrar invitado", 3, "action-visitor");
+        agregarAtajo(acciones, "Bandeja asignada (" + datos.misPendientes().size() + ")", 4, "action-approve");
+        VBox agenda = new VBox(8, acciones);
+        agenda.getStyleClass().add("quick-actions");
+        if (opcionesMenu.containsKey(2)) {
+            LocalDateTime ahora = LocalDateTime.now();
+            List<Visita> proximas = datos.visitas().stream()
+                    .filter(v -> v.funcionarioAnfitrion() != null && actor.id().equals(v.funcionarioAnfitrion().id()))
+                    .filter(v -> v.estado() == Visita.EstadoVisita.APROBADO && !v.fechaVisitaProgramada().isBefore(ahora))
+                    .sorted(Comparator.comparing(Visita::fechaVisitaProgramada)).limit(3).toList();
+            Label titulo = new Label("Próximas visitas a tu cargo");
+            titulo.getStyleClass().add("section-title");
+            agenda.getChildren().addFirst(titulo);
+            if (proximas.isEmpty()) {
+                agenda.getChildren().add(new Label("No tienes visitas aprobadas próximas."));
+            } else {
+                proximas.stream().map(this::crearFilaVisita).forEach(agenda.getChildren()::add);
+            }
+        }
+        return agenda;
+    }
+
     private Node crearPanelAtencionPersonalizado(
             List<Visita> misPendientes, long dentro, long aprobadas, long prohibidas) {
         if (!misPendientes.isEmpty() && opcionesMenu.containsKey(4)) {
@@ -2875,6 +3090,12 @@ final class DashboardView extends BorderPane {
         titulo.getStyleClass().add("section-title");
 
         FlowPane botones = new FlowPane(10, 8);
+        if (puedeUsarCentroIdentificacion()) {
+            Button centro = crearBotonSecundario("Centro de identificación", this::mostrarCentroIdentificacion);
+            centro.getStyleClass().add("action-entry");
+            centro.setTooltip(new Tooltip("Identificación facial 1:1, carné, código QR y documento"));
+            botones.getChildren().add(centro);
+        }
         agregarAtajo(botones, "Registrar entrada", 7, "action-entry");
         agregarAtajo(botones, "Registrar salida", 8, "action-exit");
         agregarAtajo(botones, "Invitado no anunciado", 10, "action-visitor");
@@ -3010,9 +3231,8 @@ final class DashboardView extends BorderPane {
     private List<PasoTutorial> crearPasosTutorial() {
         List<PasoTutorial> pasos = new ArrayList<>();
         pasos.add(new PasoTutorial(
-                "Tu espacio de trabajo",
-                "Aquí ves únicamente los indicadores, accesos rápidos y alertas que tu rol ("
-                        + actor.rol().nombre() + ") tiene permiso para consultar.",
+                espacioTrabajo.titulo,
+                espacioTrabajo.descripcion + " Los indicadores y las acciones se ajustan a los permisos de tu cuenta.",
                 contenido));
         if (!menusModulo.isEmpty()) {
             pasos.add(new PasoTutorial(
@@ -3264,10 +3484,9 @@ final class DashboardView extends BorderPane {
     }
 
     private HBox crearCabeceraInicio() {
-        Label titulo = new Label("Panel de control");
+        Label titulo = new Label(espacioTrabajo.icono + "  " + espacioTrabajo.titulo);
         titulo.getStyleClass().add("page-title");
-        Label subtitulo = new Label("Espacio personalizado para " + actor.nombre()
-                + " · " + actor.rol().nombre());
+        Label subtitulo = new Label(espacioTrabajo.descripcion);
         subtitulo.getStyleClass().add("home-subtitle");
         Label fecha = new Label(LocalDate.now().format(
                 DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.forLanguageTag("es-CO"))));
@@ -3275,6 +3494,7 @@ final class DashboardView extends BorderPane {
         Region espacio = new Region();
         HBox.setHgrow(espacio, Priority.ALWAYS);
         HBox cabecera = new HBox(14, new VBox(2, titulo, subtitulo), espacio, fecha);
+        cabecera.getStyleClass().add("workspace-heading");
         cabecera.setAlignment(Pos.CENTER_LEFT);
         return cabecera;
     }
@@ -3654,6 +3874,16 @@ final class DashboardView extends BorderPane {
             default -> "Operación completada.";
         };
         mostrarTexto(titulo, resumen);
+        if (objeto instanceof Visita visita && visita.estado() == Visita.EstadoVisita.APROBADO) {
+            Button btnQr = crearBotonSecundario("Ver credencial QR", () ->
+                    CentroIdentificacionView.mostrarCredencialQrVisita(
+                            stage, configuracionVisual, visita, servicios.credencialesQr()));
+            btnQr.getStyleClass().add("action-entry");
+            accionesResultado.getChildren().add(btnQr);
+        } else if (objeto instanceof Persona persona) {
+            accionesResultado.getChildren().add(crearBotonSecundario("Ver carné digital", () ->
+                    CentroIdentificacionView.mostrarCarneDigital(stage, configuracionVisual, persona)));
+        }
     }
 
     private void mostrarTexto(String titulo, String texto) {

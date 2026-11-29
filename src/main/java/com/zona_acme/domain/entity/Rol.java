@@ -1,5 +1,6 @@
 package com.zona_acme.domain.entity;
 
+/** Identifica un perfil al que MySQL asigna un conjunto de permisos. */
 public record Rol(Integer id, String nombre) {
     public Rol {
         if (id != null && id <= 0) {

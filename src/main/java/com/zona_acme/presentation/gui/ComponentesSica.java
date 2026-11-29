@@ -55,6 +55,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
+/** Define tablas, selectores y formularios reutilizados por distintas pantallas. */
 final class ComponentesSica {
     private static final int TAMANO_PAGINA_DEFECTO = 20;
 

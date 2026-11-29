@@ -7,6 +7,7 @@ import com.zona_acme.domain.entity.Rol;
 import com.zona_acme.domain.entity.UsuarioReferencia;
 import com.zona_acme.domain.entity.Visita;
 import com.zona_acme.domain.repository.VisitaRepository;
+import com.zona_acme.domain.repository.ConsultaVisitanteRepository;
 import com.zona_acme.infrastructure.database.DatabaseConnection;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -22,7 +23,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-public final class JdbcVisitaRepository implements VisitaRepository {
+/** Ejecuta las consultas de visitas y protege sus transiciones frente a operaciones concurrentes. */
+public final class JdbcVisitaRepository implements VisitaRepository, ConsultaVisitanteRepository {
     private static final String SELECT_COLUMNS =
             "SELECT v.id, v.fecha_visita_programada, v.fecha_entrada, v.fecha_salida, "
                     + "v.vehiculo_placa, ve.nombre_estado AS visita_estado, "
@@ -50,12 +52,60 @@ public final class JdbcVisitaRepository implements VisitaRepository {
                     + "LEFT JOIN roles ar ON ar.id = a.rol_id";
     private final DatabaseConnection databaseConnection;
 
+    @Override
+    public List<Visita> buscarPorAnfitrionId(int anfitrionId) {
+        return buscarLista(
+                SELECT_COLUMNS + " WHERE v.funcionario_anfitrion_id = ? "
+                        + "ORDER BY v.fecha_visita_programada DESC, v.id DESC",
+                statement -> statement.setInt(1, anfitrionId));
+    }
+
+    @Override
+    public Optional<Visita> buscarPorIdYAnfitrionId(int visitaId, int anfitrionId) {
+        return buscarUna(SELECT_COLUMNS + " WHERE v.id = ? AND v.funcionario_anfitrion_id = ?",
+                statement -> {
+                    statement.setInt(1, visitaId);
+                    statement.setInt(2, anfitrionId);
+                });
+    }
+
     public JdbcVisitaRepository() {
         this(DatabaseConnection.getInstance());
     }
 
     JdbcVisitaRepository(DatabaseConnection databaseConnection) {
         this.databaseConnection = Objects.requireNonNull(databaseConnection);
+    }
+
+    @Override
+    public Optional<SituacionVisita> buscar(int visitaId, String documento) {
+        String sql = """
+                SELECT ve.nombre_estado AS visita_estado, v.fecha_visita_programada,
+                       v.fecha_entrada IS NOT NULL AS ingreso_registrado,
+                       pea.nombre_estado AS persona_estado
+                FROM visitas v
+                JOIN personas p ON p.id = v.persona_id
+                JOIN visita_estados ve ON ve.id = v.estado_visita_id
+                JOIN persona_estados_acceso pea ON pea.id = p.estado_acceso_id
+                WHERE v.id = ? AND p.documento_identidad = ?
+                """;
+        try (Connection connection = databaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, visitaId);
+            statement.setString(2, documento);
+            try (ResultSet registro = statement.executeQuery()) {
+                if (!registro.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new SituacionVisita(
+                        estadoDesde(registro.getString("visita_estado")),
+                        obtenerFecha(registro, "fecha_visita_programada"),
+                        registro.getBoolean("ingreso_registrado"),
+                        estadoAccesoDesde(registro.getString("persona_estado")) == Persona.EstadoAcceso.ACTIVO));
+            }
+        } catch (SQLException exception) {
+            throw new PersistenciaException("No se pudo consultar el estado de la visita.", exception);
+        }
     }
 
     @Override
@@ -197,6 +247,7 @@ public final class JdbcVisitaRepository implements VisitaRepository {
     }
 
     @Override
+    // Registra la entrada, un posible cierre anterior y la auditoría en una transacción.
     public Visita registrarEntradaConRegularizacion(
             Visita visita,
             BitacoraAuditoria eventoEntrada,
@@ -213,7 +264,7 @@ public final class JdbcVisitaRepository implements VisitaRepository {
         try (Connection connection = databaseConnection.getConnection()) {
             connection.setAutoCommit(false);
             try {
-                bloquearPersona(connection, personaId);
+                bloquearPersonaYVerificarAcceso(connection, personaId);
                 Optional<Visita> visitaAbierta =
                         buscarVisitaDentroPorPersona(connection, personaId);
                 if (visitaAbierta.isPresent()) {
@@ -263,13 +314,22 @@ public final class JdbcVisitaRepository implements VisitaRepository {
         }
     }
 
-    private void bloquearPersona(Connection connection, int personaId) throws SQLException {
-        try (PreparedStatement statement =
-                connection.prepareStatement("SELECT id FROM personas WHERE id = ? FOR UPDATE")) {
-            statement.setInt(1, personaId);
+    private void bloquearPersonaYVerificarAcceso(Connection connection, int personaId) throws SQLException {
+        String sql = """
+                SELECT estado_acceso_id = (
+                    SELECT id FROM persona_estados_acceso WHERE nombre_estado = ?
+                ) AS acceso_permitido
+                FROM personas WHERE id = ? FOR UPDATE
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, "Activo");
+            statement.setInt(2, personaId);
             try (ResultSet resultSet = statement.executeQuery()) {
                 if (!resultSet.next()) {
                     throw new SQLException("No existe la persona asociada a la visita.");
+                }
+                if (!resultSet.getBoolean("acceso_permitido")) {
+                    throw new SecurityException("No se puede registrar la entrada de una persona con ingreso prohibido.");
                 }
             }
         }

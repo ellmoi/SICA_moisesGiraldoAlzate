@@ -174,6 +174,31 @@ class VisitaServiceTest {
     }
 
     @Test
+    void historialDelAnfitrionExcluyeVisitasAjenasYRequierePermisoVigente() {
+        var visitas = new RepositorioVisitasFalso();
+        var auditoria = new RepositorioAuditoriaFalso();
+        Visita propia = visitas.guardar(visita(Visita.EstadoVisita.APROBADO, null, null));
+        Usuario otro = new Usuario(2, "Otro funcionario", "otro@sica.local", "hash", anfitrion().rol(), true);
+        Visita ajena = visitas.guardar(new Visita(null, propia.persona(), FECHA_PROGRAMADA,
+                null, null, Visita.EstadoVisita.PENDIENTE_APROBACION, null,
+                UsuarioReferencia.desdeUsuario(otro), null));
+        VisitaService servicio = servicio(visitas, auditoria, List.of("consultar_visita"));
+
+        assertEquals(List.of(propia), servicio.buscarMisVisitas(anfitrion()));
+        assertEquals(List.of(ajena), servicio.buscarMisVisitas(otro));
+        assertEquals(propia, servicio.buscarMiVisita(anfitrion(), propia.id()));
+        assertEquals(assertThrows(IllegalArgumentException.class,
+                        () -> servicio.buscarMiVisita(anfitrion(), ajena.id())).getMessage(),
+                assertThrows(IllegalArgumentException.class,
+                        () -> servicio.buscarMiVisita(anfitrion(), 999)).getMessage());
+        assertThrows(SecurityException.class,
+                () -> servicio(visitas, auditoria, List.of()).buscarMisVisitas(anfitrion()));
+        assertThrows(SecurityException.class,
+                () -> servicio(visitas, auditoria, List.of()).buscarMiVisita(anfitrion(), propia.id()));
+        assertTrue(auditoria.registros.isEmpty());
+    }
+
+    @Test
     void flujoAprobacionEntradaSalidaActualizaFechasYEstados() {
         RepositorioVisitasFalso visitas = new RepositorioVisitasFalso();
         RepositorioAuditoriaFalso auditoria = new RepositorioAuditoriaFalso();

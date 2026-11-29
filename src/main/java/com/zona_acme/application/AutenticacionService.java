@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.mindrot.jbcrypt.BCrypt;
 
+/** Comprueba la cuenta y su contraseña con BCrypt y registra el resultado en auditoría. */
 public final class AutenticacionService {
     private final UsuarioRepository usuarioRepository;
     private final BitacoraAuditoriaRepository bitacoraRepository;

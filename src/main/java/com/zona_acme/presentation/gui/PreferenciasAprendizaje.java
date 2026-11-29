@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
+/** Conserva los ajustes visuales y el avance de la ayuda guiada. */
 final class PreferenciasAprendizaje {
     private static final int MAX_ACCESOS_RECIENTES = 8;
 

@@ -7,6 +7,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 
+/** Lee la configuración local y proporciona conexiones JDBC a MySQL. */
 public final class DatabaseConnection {
     private static final DatabaseConnection INSTANCE = new DatabaseConnection();
     private final Properties properties;

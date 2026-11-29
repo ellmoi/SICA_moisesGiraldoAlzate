@@ -2,6 +2,7 @@ package com.zona_acme.domain.entity;
 
 import java.time.LocalDateTime;
 
+/** Representa un evento con su fecha, actor y registro afectado cuando están disponibles. */
 public record BitacoraAuditoria(
         Long id,
         UsuarioReferencia usuario,

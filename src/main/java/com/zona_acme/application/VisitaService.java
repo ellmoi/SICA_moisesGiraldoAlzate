@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
+/** Aplica las reglas de solicitud, aprobación, entrada y salida antes de delegar la escritura auditada. */
 public final class VisitaService {
     private final VisitaRepository visitaRepository;
     private final AutorizacionService autorizacionService;
@@ -33,6 +34,7 @@ public final class VisitaService {
         this.clock = Objects.requireNonNull(clock);
     }
 
+    // Registra al invitado que espera el funcionario anfitrión.
     public Visita preRegistrarInvitado(
             Usuario actor, Persona invitado, LocalDateTime fechaProgramada, String vehiculoPlaca) {
         autorizacionService.exigirPermiso(actor, "registrar_visita");
@@ -55,6 +57,7 @@ public final class VisitaService {
         return guardarYAuditar(actor, "PRE_REGISTRO_VISITA", visita, null);
     }
 
+    // Deja pendiente la solicitud del invitado que llega sin prerregistro.
     public Visita registrarSolicitudNoAnunciada(
             Usuario actor,
             Persona invitado,
@@ -78,6 +81,7 @@ public final class VisitaService {
         return guardarYAuditar(actor, "SOLICITUD_VISITA_NO_ANUNCIADA", solicitud, null);
     }
 
+    // Solicita autorización temporal cuando un trabajador olvida el carné.
     public Visita registrarPaseTemporal(
             Usuario actor, Persona trabajador, UsuarioReferencia funcionarioAnfitrion) {
         autorizacionService.exigirPermiso(actor, "check_in");
@@ -156,6 +160,7 @@ public final class VisitaService {
                 visita.estado());
     }
 
+    // Exige una visita aprobada y una persona habilitada antes de registrar la entrada.
     public Visita registrarEntrada(Usuario actor, int visitaId) {
         autorizacionService.exigirPermiso(actor, "check_in");
         exigirIdentificadorPersistido(actor.id(), "El usuario");
@@ -192,6 +197,7 @@ public final class VisitaService {
                 ingresada, eventoEntrada, eventoCierre);
     }
 
+    // Registra la salida de una visita que permanece en estado Dentro.
     public Visita registrarSalida(Usuario actor, int visitaId) {
         autorizacionService.exigirPermiso(actor, "check_out");
         exigirIdentificadorPersistido(actor.id(), "El usuario");
@@ -207,6 +213,14 @@ public final class VisitaService {
         return guardarYAuditar(actor, "REGISTRO_SALIDA_VISITA", salida, Visita.EstadoVisita.DENTRO);
     }
 
+    Visita consultarVisitaParaEmitirQr(Usuario actor, int visitaId) {
+        autorizacionService.exigirPermiso(actor, "aprobar_visita");
+        Visita visita = buscarPorId(actor, visitaId);
+        exigirAnfitrion(actor, visita);
+        exigirAccesoPermitido(visita.persona());
+        return visita;
+    }
+
     public Visita buscarPorId(Usuario actor, int visitaId) {
         autorizacionService.exigirPermiso(actor, "consultar_visita");
         return buscarExistente(visitaId);
@@ -215,6 +229,19 @@ public final class VisitaService {
     public List<Visita> buscarTodas(Usuario actor) {
         autorizacionService.exigirPermiso(actor, "consultar_visita");
         return visitaRepository.buscarTodas();
+    }
+
+    /** Historial del anfitrión autenticado, incluidas sus solicitudes y decisiones anteriores. */
+    public List<Visita> buscarMisVisitas(Usuario actor) {
+        autorizacionService.exigirPermiso(actor, "consultar_visita");
+        return visitaRepository.buscarPorAnfitrionId(actor.id());
+    }
+
+    public Visita buscarMiVisita(Usuario actor, int visitaId) {
+        autorizacionService.exigirPermiso(actor, "consultar_visita");
+        exigirIdentificadorPersistido(visitaId, "La visita");
+        return visitaRepository.buscarPorIdYAnfitrionId(visitaId, actor.id())
+                .orElseThrow(() -> new IllegalArgumentException("La visita no está disponible en tu historial."));
     }
 
     public List<Visita> buscarDentro(Usuario actor) {
@@ -230,6 +257,7 @@ public final class VisitaService {
         return visitaRepository.buscarPorPersonaId(personaId);
     }
 
+    // La bandeja muestra solo las solicitudes pendientes asignadas al actor como anfitrión.
     public List<Visita> buscarPendientesDeAprobacion(Usuario actor) {
         autorizacionService.exigirPermiso(actor, "aprobar_visita");
         exigirIdentificadorPersistido(actor.id(), "El usuario");

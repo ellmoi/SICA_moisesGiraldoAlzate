@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/** Define las consultas y escrituras de visitas, incluidas las transiciones con auditoría. */
 public interface VisitaRepository {
     Optional<Visita> buscarPorId(int id);
 
@@ -18,6 +19,19 @@ public interface VisitaRepository {
     List<Visita> buscarEntreFechas(LocalDateTime desde, LocalDateTime hasta);
 
     List<Visita> buscarTodas();
+
+    default List<Visita> buscarPorAnfitrionId(int anfitrionId) {
+        return buscarTodas().stream()
+                .filter(visita -> visita.funcionarioAnfitrion() != null
+                        && Integer.valueOf(anfitrionId).equals(visita.funcionarioAnfitrion().id()))
+                .toList();
+    }
+
+    default Optional<Visita> buscarPorIdYAnfitrionId(int visitaId, int anfitrionId) {
+        return buscarPorId(visitaId)
+                .filter(visita -> visita.funcionarioAnfitrion() != null
+                        && Integer.valueOf(anfitrionId).equals(visita.funcionarioAnfitrion().id()));
+    }
 
     default List<Visita> buscarDentro() {
         return buscarTodas().stream()

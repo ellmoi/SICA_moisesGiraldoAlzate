@@ -5,6 +5,7 @@ import com.zona_acme.domain.entity.Empresa;
 import java.util.List;
 import java.util.Optional;
 
+/** Define las operaciones de almacenamiento y consulta del catálogo de empresas. */
 public interface EmpresaRepository {
     Optional<Empresa> buscarPorId(int id);
 

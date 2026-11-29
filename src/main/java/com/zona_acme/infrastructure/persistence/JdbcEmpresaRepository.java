@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+/** Ejecuta las operaciones SQL de empresas y reconstruye las entidades con el resultado. */
 public final class JdbcEmpresaRepository implements EmpresaRepository {
     private static final String SELECT_COLUMNS =
             "SELECT id, nombre, contacto_principal FROM empresas";

@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
+/** Vigila las solicitudes del anfitrión conectado y avisa desde la consola. */
 final class NotificadorConsola implements AutoCloseable {
     private static final long INTERVALO_SEGUNDOS = 2;
     private static final String ROL_GUARDA = "Guarda de Seguridad";

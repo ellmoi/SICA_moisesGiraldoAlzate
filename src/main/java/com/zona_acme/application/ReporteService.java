@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
+/** Reúne datos operativos y eventos de auditoría para los rangos de fechas solicitados. */
 public final class ReporteService {
     private final VisitaRepository visitaRepository;
     private final IncidenteRepository incidenteRepository;

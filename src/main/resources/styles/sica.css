@@ -1,3 +1,4 @@
+/* Variables visuales compartidas por los controles de JavaFX. */
 .sica-ui {
     -sica-navy: #162641;
     -sica-primary: #264a7b;
@@ -1738,4 +1739,292 @@
 
 .sica-ui .button-quiet {
     -fx-padding: 8 11;
+}
+.workspace-admin { -espacio-acento: #7c3aed; }
+.workspace-supervision { -espacio-acento: #2563eb; }
+.workspace-vigilancia { -espacio-acento: #15803d; }
+.workspace-funcionario { -espacio-acento: #0369a1; }
+.workspace-visitantes { -espacio-acento: #475569; }
+.workspace-general { -espacio-acento: #475569; }
+
+.workspace-option, .workspace-heading {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border -sica-border -sica-border -espacio-acento;
+    -fx-border-width: 1 1 1 4;
+    -fx-border-radius: 10;
+    -fx-padding: 12 14;
+}
+
+.workspace-option {
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+    -fx-min-height: 68;
+}
+
+.workspace-option .label, .workspace-visitor-guide .label {
+    -fx-text-fill: -sica-ink;
+}
+
+.workspace-option-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.workspace-option:hover { -fx-background-color: -sica-field; }
+.workspace-option:focused { -fx-border-color: -sica-focus; }
+.workspace-visitor-guide { -fx-padding: 4 2 8; }
+.workspace-switch-note {
+    -fx-background-color: -sica-tint-blue;
+    -fx-background-radius: 8;
+    -fx-text-fill: -sica-ink;
+    -fx-padding: 9 12;
+}
+
+/* ==========================================================================
+   Centro unificado de identificación, carné digital, QR y facial asistida
+   ========================================================================== */
+
+.id-method-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 13;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 13;
+    -fx-border-width: 1.5;
+    -fx-padding: 13 14;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(22, 38, 65, 0.05), 10, 0.08, 0, 2);
+}
+
+.id-method-card:hover {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: -sica-focus;
+}
+
+.id-method-card-active {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: -sica-primary;
+    -fx-border-width: 2;
+}
+
+.id-method-icon {
+    -fx-min-width: 34;
+    -fx-min-height: 34;
+    -fx-alignment: center;
+    -fx-background-color: -sica-primary;
+    -fx-background-radius: 9;
+    -fx-text-fill: white;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.id-method-panel,
+.id-person-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 14;
+    -fx-padding: 16 18;
+    -fx-effect: dropshadow(gaussian, rgba(22, 38, 65, 0.05), 10, 0.08, 0, 2);
+}
+
+.id-preview-box {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-padding: 10 12;
+}
+
+.id-avatar {
+    -fx-background-color: -sica-tint-blue;
+    -fx-background-radius: 14;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 14;
+}
+
+.id-avatar-text {
+    -fx-text-fill: -sica-primary;
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.badge-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 14;
+    -fx-padding: 14;
+}
+
+.badge-card-header {
+    -fx-background-color: -sica-navy;
+    -fx-background-radius: 9;
+    -fx-padding: 9 14;
+    -fx-text-fill: white;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.badge-card-body {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-padding: 12 14;
+}
+
+.qr-frame {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 12;
+    -fx-padding: 10;
+}
+
+.sica-ui.theme-dark .id-method-card,
+.sica-ui.theme-dark .id-method-panel,
+.sica-ui.theme-dark .id-person-card,
+.sica-ui.theme-dark .badge-card {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: -sica-border;
+}
+
+.sica-ui.theme-dark .id-method-card-active {
+    -fx-background-color: #1c2e48;
+    -fx-border-color: -sica-focus;
+}
+
+.sica-ui.theme-dark .id-preview-box,
+.sica-ui.theme-dark .badge-card-body {
+    -fx-background-color: -sica-field;
+    -fx-border-color: -sica-border;
+}
+
+/* ==========================================================================
+   Paleta institucional premium + Expediente Digital, Timeline y Portal Visitante
+   ========================================================================== */
+
+.sica-ui {
+    -sica-navy: #142B49;
+    -sica-navy-deep: #0F2038;
+    -sica-primary: #2563EB;
+    -sica-ink: #0F172A;
+    -sica-muted: #64748B;
+    -sica-background: #F1F5F9;
+    -sica-surface: #FFFFFF;
+    -sica-field: #F8FAFC;
+    -sica-tint-blue: #EFF6FF;
+    -sica-border: #DCE3ED;
+    -sica-focus: #2563EB;
+    -sica-success: #15803D;
+    -sica-danger: #DC2626;
+    -sica-warning: #D97706;
+    -sica-violet: #7C3AED;
+}
+
+.sica-ui .topbar {
+    -fx-background-color: linear-gradient(to right, #0F2038, #142B49);
+}
+
+.expediente-header {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 14;
+    -fx-padding: 16 18;
+    -fx-effect: dropshadow(gaussian, rgba(15, 32, 56, 0.06), 12, 0.08, 0, 2);
+}
+
+.timeline-item {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-padding: 10 14;
+}
+
+.timeline-item:hover {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: -sica-focus;
+}
+
+.timeline-dot {
+    -fx-min-width: 28;
+    -fx-min-height: 28;
+    -fx-alignment: center;
+    -fx-background-radius: 14;
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.timeline-dot-entry { -fx-background-color: #15803D; }
+.timeline-dot-exit { -fx-background-color: #2563EB; }
+.timeline-dot-auto { -fx-background-color: #D97706; }
+.timeline-dot-incident { -fx-background-color: #DC2626; }
+
+.evidence-card {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 12;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 12;
+    -fx-padding: 12;
+}
+
+.pass-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 16;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 16;
+    -fx-padding: 16 18;
+    -fx-effect: dropshadow(gaussian, rgba(15, 32, 56, 0.08), 14, 0.1, 0, 3);
+}
+
+.pass-card-header {
+    -fx-background-color: linear-gradient(to right, #0F2038, #142B49);
+    -fx-background-radius: 10;
+    -fx-padding: 11 16;
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.visitor-portal-root {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 18;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 18;
+    -fx-padding: 22 26;
+    -fx-effect: dropshadow(gaussian, rgba(15, 32, 56, 0.12), 20, 0.1, 0, 6);
+}
+
+.demo-mode-pill {
+    -fx-background-color: #FEF3C7;
+    -fx-background-radius: 16;
+    -fx-border-color: #F59E0B;
+    -fx-border-radius: 16;
+    -fx-padding: 4 11;
+    -fx-text-fill: #92400E;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.sica-ui.theme-dark .expediente-header,
+.sica-ui.theme-dark .timeline-item,
+.sica-ui.theme-dark .pass-card,
+.sica-ui.theme-dark .visitor-portal-root {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: -sica-border;
+}
+
+.sica-ui.theme-dark .evidence-card {
+    -fx-background-color: -sica-field;
+    -fx-border-color: -sica-border;
+}
+
+.sica-ui.theme-dark .demo-mode-pill {
+    -fx-background-color: #473512;
+    -fx-border-color: #B4690E;
+    -fx-text-fill: #FFD479;
 }

@@ -1,5 +1,6 @@
 package com.zona_acme.domain.entity;
 
+/** Describe una cuenta asociada a otros registros sin incluir su hash de contraseña. */
 public record UsuarioReferencia(
         Integer id, String nombre, String email, Rol rol, boolean estaActivo) {
 

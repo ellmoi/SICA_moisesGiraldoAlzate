@@ -2,6 +2,7 @@ package com.zona_acme.presentation.gui;
 
 import javafx.scene.Parent;
 
+/** Aplica la configuración visual al árbol de controles JavaFX. */
 final class TemaSica {
     private static final String ESTILOS = "/styles/sica.css";
     private static final String CLASE_BASE = "sica-ui";

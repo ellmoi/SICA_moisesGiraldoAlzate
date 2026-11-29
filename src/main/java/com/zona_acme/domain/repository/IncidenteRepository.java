@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/** Define cómo localizar incidentes por visita y guardar un reporte con su auditoría. */
 public interface IncidenteRepository {
     Optional<Incidente> buscarPorId(int id);
 

@@ -1,10 +1,11 @@
 package com.zona_acme.presentation.gui;
 
 import com.zona_acme.application.AutenticacionService;
+import com.zona_acme.application.CredencialesDemostracion;
 import com.zona_acme.domain.entity.Usuario;
 import com.zona_acme.infrastructure.persistence.PersistenciaException;
 import java.util.Objects;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -15,7 +16,10 @@ import javafx.scene.control.Separator;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.ClosePath;
@@ -24,9 +28,11 @@ import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.QuadCurveTo;
 
+/** Recoge las credenciales y delega la autenticación al servicio. El espacio elegido orienta la navegación. */
 final class LoginView extends VBox {
     private final AutenticacionService autenticacion;
-    private final Consumer<Usuario> alAutenticar;
+    private final BiConsumer<Usuario, EspacioTrabajo> alAutenticar;
+    private EspacioTrabajo espacioSeleccionado;
     private final TextField correo = new TextField();
     private final PasswordField contrasena = new PasswordField();
     private final TextField contrasenaVisible = new TextField();
@@ -35,7 +41,8 @@ final class LoginView extends VBox {
     private final ToggleButton mostrarContrasena = new ToggleButton("Mostrar");
     private Task<Usuario> intentoEnCurso;
 
-    LoginView(AutenticacionService autenticacion, Consumer<Usuario> alAutenticar) {
+    LoginView(AutenticacionService autenticacion, CredencialesDemostracion credencialesDemo,
+            BiConsumer<Usuario, EspacioTrabajo> alAutenticar, Runnable abrirVisitantes) {
         this.autenticacion = Objects.requireNonNull(autenticacion);
         this.alAutenticar = Objects.requireNonNull(alAutenticar);
 
@@ -61,6 +68,9 @@ final class LoginView extends VBox {
         ayuda.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
         VBox cabecera = new VBox(4, crearEscudo(), marca, encabezado, ayuda);
         cabecera.setAlignment(Pos.CENTER);
+        if (AccesoRapidoDemo.modoDemoActivo(credencialesDemo)) {
+            cabecera.getChildren().add(AccesoRapidoDemo.crearBadgeModoDemo());
+        }
 
         Label etiquetaCorreo = new Label("Correo institucional");
         etiquetaCorreo.getStyleClass().add("login-field-label");
@@ -118,35 +128,86 @@ final class LoginView extends VBox {
                 ingresar,
                 mensaje);
         campos.managedProperty().bind(campos.visibleProperty());
-        Button visitante = new Button("Información para visitantes");
-        visitante.getStyleClass().add("login-visitor");
-        visitante.disableProperty().bind(ingresar.disableProperty());
-        visitante.setOnAction(event -> {
-            boolean mostrarFormulario = !campos.isVisible();
-            campos.setVisible(mostrarFormulario);
-            ingresar.setDefaultButton(mostrarFormulario);
-            encabezado.setText(mostrarFormulario ? "Bienvenido" : "Solicitar visita");
-            ayuda.setText(mostrarFormulario ? "Inicia sesión para continuar"
-                    : "Este acceso no registra visitas. Presenta tu documento en portería; si tu visita "
-                            + "no está anunciada, el guarda "
-                            + "registrará la solicitud y el funcionario anfitrión decidirá sobre el ingreso.");
-            visitante.setText(mostrarFormulario
-                    ? "Información para visitantes" : "Volver al inicio de sesión");
-            if (mostrarFormulario) {
-                correo.requestFocus();
-            } else {
-                contrasena.clear();
-                mensaje.setText("");
+        campos.setVisible(false);
+        ingresar.setDefaultButton(false);
+        encabezado.setText("Elige un espacio");
+        ayuda.setText("Usa tu cuenta institucional o consulta cómo ingresar como visitante.");
+        GridPane selector = new GridPane();
+        selector.setHgap(12);
+        selector.setVgap(10);
+        selector.setMaxHeight(Region.USE_PREF_SIZE);
+        for (int i = 0; i < 2; i++) {
+            ColumnConstraints columna = new ColumnConstraints();
+            columna.setPercentWidth(50);
+            selector.getColumnConstraints().add(columna);
+        }
+        selector.managedProperty().bind(selector.visibleProperty());
+        int indice = 0;
+        for (EspacioTrabajo espacio : EspacioTrabajo.values()) {
+            if (espacio == EspacioTrabajo.GENERAL) {
+                continue;
             }
+            Label titulo = new Label(espacio.icono + "  " + espacio.titulo);
+            titulo.getStyleClass().add("workspace-option-title");
+            Label descripcion = new Label(espacio.descripcion);
+            descripcion.setWrapText(true);
+            Button opcion = new Button(null, new VBox(4, titulo, descripcion));
+            opcion.setAccessibleText(espacio.titulo);
+            opcion.setMaxWidth(Double.MAX_VALUE);
+            opcion.setPrefHeight(80);
+            opcion.setMaxHeight(80);
+            opcion.getStyleClass().addAll("workspace-option", espacio.estilo);
+            opcion.setOnAction(event -> {
+                if (espacio == EspacioTrabajo.VISITANTES) {
+                    AccesoRapidoDemo.limpiarCampos(correo, contrasena);
+                    abrirVisitantes.run();
+                    return;
+                }
+                mostrarContrasena.setSelected(false);
+                AccesoRapidoDemo.aplicarPrecarga(espacio, credencialesDemo, correo, contrasena);
+                espacioSeleccionado = espacio;
+                encabezado.setText(espacio.titulo);
+                ayuda.setText("Inicia sesión para continuar");
+                selector.setVisible(false);
+                campos.setVisible(true);
+                ingresar.setDefaultButton(true);
+                tarjeta.setMaxWidth(490);
+                correo.requestFocus();
+            });
+            if (espacio == EspacioTrabajo.VISITANTES) {
+                selector.add(opcion, 0, indice / 2, 2, 1);
+            } else {
+                selector.add(opcion, indice % 2, indice / 2);
+            }
+            indice++;
+        }
+        Button volver = new Button("Volver a los espacios");
+        volver.getStyleClass().add("login-visitor");
+        volver.disableProperty().bind(ingresar.disableProperty());
+        volver.visibleProperty().bind(selector.visibleProperty().not());
+        volver.managedProperty().bind(volver.visibleProperty());
+        volver.setOnAction(event -> {
+            campos.setVisible(false);
+            ingresar.setDefaultButton(false);
+            selector.setVisible(true);
+            espacioSeleccionado = null;
+            AccesoRapidoDemo.limpiarCampos(correo, contrasena);
+            mostrarContrasena.setSelected(false);
+            mensaje.setText("");
+            encabezado.setText("Elige un espacio");
+            ayuda.setText("Usa tu cuenta institucional o consulta cómo ingresar como visitante.");
+            tarjeta.setMaxWidth(650);
+            selector.getChildren().getFirst().requestFocus();
         });
-        HBox pie = new HBox(visitante);
+        HBox pie = new HBox(volver);
+        pie.managedProperty().bind(volver.visibleProperty());
         pie.setAlignment(Pos.CENTER);
         Separator separadorFormulario = new Separator();
         separadorFormulario.visibleProperty().bind(campos.visibleProperty());
         separadorFormulario.managedProperty().bind(campos.visibleProperty());
-        tarjeta.getChildren().addAll(cabecera, separadorFormulario, campos, new Separator(), pie);
+        tarjeta.setMaxWidth(650);
+        tarjeta.getChildren().addAll(cabecera, separadorFormulario, selector, campos, pie);
         getChildren().add(tarjeta);
-        javafx.application.Platform.runLater(correo::requestFocus);
     }
 
     private Path crearEscudo() {
@@ -173,8 +234,9 @@ final class LoginView extends VBox {
         return escudo;
     }
 
+    // Solicita la autenticación antes de abrir el espacio de trabajo.
     private void iniciarSesion() {
-        if (intentoEnCurso != null) {
+        if (intentoEnCurso != null || espacioSeleccionado == null || espacioSeleccionado == EspacioTrabajo.VISITANTES) {
             return;
         }
         String email = correo.getText();
@@ -190,7 +252,8 @@ final class LoginView extends VBox {
         mensaje.setText("");
         intento.setOnSucceeded(event -> {
             terminarIntento();
-            alAutenticar.accept(intento.getValue());
+            correo.clear();
+            alAutenticar.accept(intento.getValue(), espacioSeleccionado);
         });
         intento.setOnFailed(event -> {
             terminarIntento();

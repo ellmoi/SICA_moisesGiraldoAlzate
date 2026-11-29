@@ -48,6 +48,7 @@ import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
+/** Centraliza las ventanas de confirmación, ayuda, preferencias y selección de fechas. */
 final class DialogosSica {
     private DialogosSica() {}
 
@@ -375,6 +376,30 @@ final class DialogosSica {
                 new Tab("Procedimientos", crearPanelAyudaScroll(
                         "Procedimientos habituales autorizados",
                         procedimientosAutorizados(opcionesMenu))),
+                new Tab("Identificación y QR", crearPanelAyudaScroll(
+                        "Centro unificado de identificación, carnés, QR y privacidad biométrica",
+                        "IDENTIFICACIÓN vs. AUTORIZACIÓN\n"
+                                + "• Identificar a una persona (por rostro 1:1, carné, código QR o documento) "
+                                + "NUNCA concede ingreso automáticamente.\n"
+                                + "• Antes de registrar cualquier entrada, SICA vuelve a validar en MySQL el estado "
+                                + "de acceso (Activo vs. Ingreso prohibido), la visita aprobada vigente, la presencia "
+                                + "actual y los permisos del operador responsable.\n\n"
+                                + "CUATRO MÉTODOS EN EL CENTRO DE IDENTIFICACIÓN\n"
+                                + "• Búsqueda por documento: alternativa manual permanente.\n"
+                                + "• Escaneo de carné empresarial: admite lectores de barras/QR tipo teclado "
+                                + "(envían Enter al finalizar) o ingreso manual del código SICACARNE:V1:<documento>. "
+                                + "Desde Personas puedes visualizar el carné digital.\n"
+                                + "• Escaneo de código QR de visita (Escenario A): los visitantes con visita Aprobada "
+                                + "reciben un QR opaco firmado (HMAC-SHA256) sin datos personales sensibles. SICA "
+                                + "detecta manipulación, expiración, rechazo o reutilización indebida.\n"
+                                + "• Verificación facial asistida (1:1): requiere consentimiento explícito del titular "
+                                + "(datos sensibles, Ley 1581 de 2012), no usa biometría masiva, no almacena imágenes "
+                                + "y señala con transparencia si no existe cámara nativa o motor biométrico autorizado.\n\n"
+                                + "ERRORES FRECUENTES\n"
+                                + "• «Código QR inválido o manipulado»: la firma HMAC no coincide; solicita generar un QR nuevo "
+                                + "o verifica manualmente por documento.\n"
+                                + "• «Credencial QR ya utilizada o cerrada»: la visita ya pasó a Dentro, Fuera o Rechazado.\n"
+                                + "• «Acceso denegado (prohibición de ingreso)»: bloquea el registro sin importar la credencial.")),
                 new Tab("Estados y avisos", crearPanelAyudaScroll(
                         "Significado de estados y tipos de notificaciones",
                         "ESTADOS DE VISITA Y PERSONA\n"

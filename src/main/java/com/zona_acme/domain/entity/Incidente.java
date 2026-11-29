@@ -2,6 +2,7 @@ package com.zona_acme.domain.entity;
 
 import java.time.LocalDateTime;
 
+/** Describe un hecho reportado por un usuario dentro de una visita concreta. */
 public record Incidente(
         Integer id,
         Visita visita,

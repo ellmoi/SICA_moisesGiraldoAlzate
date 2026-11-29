@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Objects;
 import org.mindrot.jbcrypt.BCrypt;
 
+/** Gestiona las cuentas, sus roles, el estado activo y el hash de contraseña. */
 public final class UsuarioService {
     private static final int BCRYPT_COST = 12;
     private static final int MIN_PASSWORD_LENGTH = 12;

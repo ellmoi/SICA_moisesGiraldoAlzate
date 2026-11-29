@@ -16,6 +16,7 @@ import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+/** Consulta en segundo plano las novedades del anfitrión y las comunica al panel. */
 final class NotificadorGui implements AutoCloseable {
     private static final long INTERVALO_SEGUNDOS = 2;
     private static final String ROL_GUARDA = "Guarda de Seguridad";
@@ -142,13 +143,17 @@ final class NotificadorGui implements AutoCloseable {
             return;
         }
         try {
+            boolean consulto = false;
             if (esFuncionario()) {
                 notificarSolicitudesPendientes();
+                consulto = true;
             }
             if (esGuarda()) {
-                notificarDecisionesAlGuarda();
+                consulto = notificarDecisionesAlGuarda();
             }
-            alSincronizar.run();
+            if (consulto) {
+                alSincronizar.run();
+            }
         } catch (IllegalStateException | PersistenciaException | SecurityException exception) {
             notificarError.accept(
                     "No se pudieron actualizar las notificaciones: " + exception.getMessage());
@@ -172,9 +177,11 @@ final class NotificadorGui implements AutoCloseable {
         }
     }
 
-    private void notificarDecisionesAlGuarda() {
+    private boolean notificarDecisionesAlGuarda() {
+        boolean consulto = false;
         for (Integer visitaId : solicitudesDelGuarda) {
             Visita visita = buscarPorId.apply(actor, visitaId);
+            consulto = true;
             if (!estaPendiente(visita.estado())) {
                 String claveEvento = "DECISION:" + visitaId + ":" + visita.estado().name();
                 if (solicitudesDelGuarda.remove(visitaId) && eventosNotificados.add(claveEvento)) {
@@ -188,6 +195,7 @@ final class NotificadorGui implements AutoCloseable {
                 }
             }
         }
+        return consulto;
     }
 
     private boolean esFuncionario() {

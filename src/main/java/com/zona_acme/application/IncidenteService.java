@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
+/** Vincula los incidentes a sus visitas y controla quién puede registrarlos o consultarlos. */
 public final class IncidenteService {
     private final IncidenteRepository incidenteRepository;
     private final VisitaRepository visitaRepository;

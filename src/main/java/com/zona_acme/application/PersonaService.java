@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
+/** Gestiona las fichas de personas y valida los cambios del estado de acceso. */
 public final class PersonaService {
     private final PersonaRepository personaRepository;
     private final AutorizacionService autorizacionService;

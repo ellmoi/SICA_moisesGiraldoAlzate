@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+/** Persiste incidentes y recupera su relación con la visita y el usuario que reportó. */
 public final class JdbcIncidenteRepository implements IncidenteRepository {
     private static final String SELECT_COLUMNS =
             "SELECT id, visita_id, reportado_por_id, fecha, descripcion FROM incidentes";

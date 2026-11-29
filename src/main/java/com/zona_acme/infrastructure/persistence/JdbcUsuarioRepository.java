@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+/** Persiste las cuentas y permite leer referencias sin seleccionar el hash de contraseña. */
 public final class JdbcUsuarioRepository implements UsuarioRepository {
     private static final String SELECT_COLUMNS =
             "SELECT u.id, u.nombre, u.email, u.password_hash, u.rol_id, "
