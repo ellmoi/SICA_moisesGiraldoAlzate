@@ -2,6 +2,34 @@
 
 ## Consulta disponible en la capa de aplicación
 
+### Expediente de cuenta y asociación de avatares
+
+| Operación | Contrato |
+| --- | --- |
+| Consultar cuenta interna | `UsuarioService.consultarExpediente(actor, usuarioId)` exige `consultar_usuario`. Devuelve `ExpedienteUsuario` con `UsuarioReferencia` (ID, nombre, correo, rol, estado activo) y los nombres de permisos asignados a ese rol. Una cuenta inactiva puede figurar en la administración, aunque su sesión no puede ejercer esos permisos. ID inválido o inexistente devuelve un error de argumento. |
+| Resolver avatar empaquetado | `FotoPerfilDemoService.resolverRecurso(referencia)` devuelve una ruta de recurso de los avatares locales 01 a 24, o vacío cuando falta el archivo o la referencia es inválida. La vista puede usar su monograma. |
+| Asociar avatar ficticio | Instanciar `FotoPerfilDemoService` con `PersonaService`, `AutorizacionService` y `JdbcPersonaRepository`. `asociarAvatar(actor, documento, referencia)` requiere `actualizar_persona` y `consultar_persona`. Valida la referencia y el documento sintético, persiste en `personas.url_foto` y registra `ASOCIACION_AVATAR_DEMO` en la misma transacción. Devuelve falso si otra escritura ya ocupó el campo. Una referencia o documento inválido produce un error de argumento. Una conexión fallida se propaga como error de persistencia. |
+
+Para asociar recursos sintéticos nuevos, identificar cada persona por su documento exacto e incluir en el catálogo del recurso su tipo de entidad, ruta, origen, licencia y condición de demostración. Las imágenes actualmente empaquetadas son avatares sintéticos reutilizables. El contrato acepta el catálogo existente y no importa archivos externos. Mantener el monograma para cuentas internas y referencias ausentes.
+
+Los avatares empaquetados son portables y las referencias se respaldan con MySQL. Para restaurarlos, conservar tanto la copia de la base como la versión de la aplicación que incluye el catálogo. Las fotografías privadas y las evidencias requieren almacenamiento protegido y autorización adicional. Ninguna coincidencia de nombre entre una cuenta y una persona establece su identidad.
+
+### Cobertura comprobada en MySQL
+
+Consulta de solo lectura del 30 de noviembre de 2026. La prueba del catálogo verificó que los 24 archivos referenciables existen.
+
+| Registro | Total | Avatar local resoluble | Alternativa visual |
+| --- | ---: | ---: | ---: |
+| Cuentas internas | 76 | 0 | 76 |
+| Trabajadores | 711 | 711 | 0 |
+| Invitados | 505 | 505 | 0 |
+
+Se encontraron 76 correos únicos y 12 cuentas activas. El recuento dio cero documentos duplicados, visitas sin persona, incidentes sin visita y salidas anteriores a la entrada o sin entrada registrada. La base contiene visitas aprobadas, pendientes, rechazadas, dentro, finalizadas, expiradas y cerradas automáticamente.
+
+La ficha JavaFX de cuenta y la acción de asociación quedan disponibles para integrar con los contratos anteriores. Todavía queda pendiente el historial contextual de auditoría y la optimización de la lectura de incidentes por expediente. Las fotografías de cuentas y las evidencias históricas requieren una ampliación aditiva aprobada. Para fotos de cuentas bastaría empezar con una relación opcional por ID de usuario, sin vincularla a `personas`. Las evidencias conservarían su relación con el movimiento o incidente y su propia retención.
+
+### Expedientes de persona y visita
+
 `ExpedienteDigitalService` combina registros de los servicios existentes. Antigravity puede instanciarlo con `PersonaService`, `VisitaService`, `IncidenteService` y `AutorizacionService`.
 
 | Método | Resultado y permisos |
