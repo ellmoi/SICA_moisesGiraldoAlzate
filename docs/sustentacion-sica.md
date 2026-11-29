@@ -93,7 +93,8 @@ Horas de Bogotá, UTC−5. El registro distingue los commits de la actividad de 
 | Evidencia | Fecha registrada | Alcance |
 | --- | --- | --- |
 | Commit `121f459` | 25 de noviembre de 2026, 09:48:11 | README inicial. |
+| Historial local de VS Code | 26 de noviembre de 2026, 11:18:50 | Entrada local de `pom.xml`. Es evidencia de edición local. |
 | Commit `91af40a` | 27 de noviembre de 2026, 09:35:19 | Configuración de Maven. Último commit de `develop` hasta el cierre del domingo 29 a las 23:59. |
 | Commits posteriores en Git | 30 de noviembre de 2026 en adelante | Integración del código, documentación y correcciones posteriores. Sus fechas de commit se conservan. |
 
-No se encontró evidencia suficiente para fechar trabajo adicional entre el 25 y el 29. Las fechas de publicación de los commits anteriores no se infieren de la fecha de autoría o de commit.
+La consulta de Git y del historial local de VS Code no mostró actividad fechada el 28 ni el 29. Las fechas de publicación de los commits anteriores no se infieren de la fecha de autoría o de commit.
