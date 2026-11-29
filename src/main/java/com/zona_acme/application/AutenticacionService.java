@@ -7,6 +7,7 @@ import com.zona_acme.domain.repository.BitacoraAuditoriaRepository;
 import com.zona_acme.domain.repository.UsuarioRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.mindrot.jbcrypt.BCrypt;
@@ -48,6 +49,28 @@ public final class AutenticacionService {
 
         registrarIntento(usuario, "LOGIN_EXITOSO", email);
         return usuario;
+    }
+
+    /** Lista cuentas demo persistidas y activas del rol, sin devolver secretos ni hashes. */
+    public List<UsuarioReferencia> cuentasDemostracion(CredencialesDemostracion demo, String rol) {
+        return demo.correosConfigurados(rol).stream()
+                .flatMap(email -> buscarCuentaDemoActiva(rol, email).stream())
+                .map(UsuarioReferencia::desdeUsuario)
+                .toList();
+    }
+
+    /** Verifica la precarga fuera del hilo visual. El ingreso sigue llamando a autenticar. */
+    public Optional<CredencialesDemostracion.Credencial> precargarDemostracion(
+            CredencialesDemostracion demo, String rol, String email) {
+        return demo.paraCuenta(rol, email)
+                .filter(credencial -> buscarCuentaDemoActiva(rol, email)
+                        .filter(usuario -> BCrypt.checkpw(credencial.contrasena(), usuario.passwordHash()))
+                        .isPresent());
+    }
+
+    private Optional<Usuario> buscarCuentaDemoActiva(String rol, String email) {
+        return usuarioRepository.buscarPorEmail(email)
+                .filter(usuario -> usuario.estaActivo() && rol.equals(usuario.rol().nombre()));
     }
 
     private Optional<Usuario> buscarUsuario(String email) {

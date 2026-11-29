@@ -1,11 +1,14 @@
 package com.zona_acme.presentation.gui;
 
+import com.zona_acme.application.AlertasAccesoService;
 import com.zona_acme.application.AutenticacionService;
 import com.zona_acme.application.AutorizacionService;
+import com.zona_acme.application.BusquedaSicaService;
+import com.zona_acme.application.ConsultaVisitanteService;
 import com.zona_acme.application.CredencialQrService;
 import com.zona_acme.application.CredencialesDemostracion;
-import com.zona_acme.application.ConsultaVisitanteService;
 import com.zona_acme.application.EmpresaService;
+import com.zona_acme.application.ExportacionSicaService;
 import com.zona_acme.application.IdentificacionAccesoService;
 import com.zona_acme.application.IncidenteService;
 import com.zona_acme.application.PersonaService;
@@ -20,6 +23,7 @@ import com.zona_acme.domain.repository.PersonaRepository;
 import com.zona_acme.domain.repository.RolRepository;
 import com.zona_acme.domain.repository.UsuarioRepository;
 import com.zona_acme.infrastructure.persistence.JdbcBitacoraAuditoriaRepository;
+import com.zona_acme.infrastructure.persistence.JdbcBusquedaSicaRepository;
 import com.zona_acme.infrastructure.persistence.JdbcEmpresaRepository;
 import com.zona_acme.infrastructure.persistence.JdbcIncidenteRepository;
 import com.zona_acme.infrastructure.persistence.JdbcPermisoRepository;
@@ -32,9 +36,11 @@ import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
-/** Construye los servicios al arrancar JavaFX y alterna entre el inicio de sesión y el panel. */
+/** Construye los servicios al arrancar JavaFX y alterna entre el inicio de sesión, visitantes y el panel. */
 public final class SicaApplication extends Application {
     private Stage stage;
+    private Scene escena;
+    private boolean pantallaCompletaAntesDelQuiosco;
     private ServiciosSica servicios;
     private ConsultaVisitanteService consultaVisitante;
     private final CredencialesDemostracion credencialesDemo = new CredencialesDemostracion();
@@ -50,28 +56,45 @@ public final class SicaApplication extends Application {
         stage.setTitle("SICA | Zona Acme");
         stage.setMinWidth(980);
         stage.setMinHeight(680);
+        escena = new Scene(new StackPane(), 980, 680);
+        stage.setScene(escena);
         mostrarLogin();
         stage.show();
     }
 
     private void mostrarLogin() {
+        stage.setOnCloseRequest(null);
         LoginView login = new LoginView(
                 servicios.autenticacion(),
                 credencialesDemo,
                 (usuario, elegido) -> {
                     DashboardView panel = new DashboardView(stage, usuario, servicios, this::mostrarLogin);
                     panel.informarEspacioElegido(elegido);
-                    stage.setScene(new Scene(panel, 1280, 820));
+                    escena.setRoot(panel);
                 },
                 this::mostrarVisitantes);
-        stage.setScene(new Scene(login, 980, 680));
+        escena.setRoot(login);
     }
 
     private void mostrarVisitantes() {
-        var portal = new PortalVisitanteView(consultaVisitante, this::mostrarLogin);
+        var portal = new PortalVisitanteView(consultaVisitante, this::mostrarLogin, this::mostrarQuioscoVisitantes);
         var contenido = new StackPane(portal.nodo());
         TemaSica.aplicar(contenido);
-        stage.setScene(new Scene(contenido, 980, 680));
+        escena.setRoot(contenido);
+    }
+
+    private void mostrarQuioscoVisitantes() {
+        pantallaCompletaAntesDelQuiosco = stage.isFullScreen();
+        var quiosco = new ModoQuioscoVisitanteView(consultaVisitante, this::salirDelQuiosco);
+        var contenido = new StackPane(quiosco.nodo());
+        TemaSica.aplicar(contenido);
+        escena.setRoot(contenido);
+        stage.setFullScreen(true);
+    }
+
+    private void salirDelQuiosco() {
+        stage.setFullScreen(pantallaCompletaAntesDelQuiosco);
+        mostrarVisitantes();
     }
 
     private ServiciosSica crearServicios() {
@@ -90,6 +113,11 @@ public final class SicaApplication extends Application {
         consultaVisitante = new ConsultaVisitanteService(visitas, credencialesQr);
         IdentificacionAccesoService identificacion =
                 new IdentificacionAccesoService(personaService, visitaService, credencialesQr);
+        BusquedaSicaService busqueda =
+                new BusquedaSicaService(autorizacion, new JdbcBusquedaSicaRepository());
+        AlertasAccesoService alertas = new AlertasAccesoService(visitaService);
+        ExportacionSicaService exportacion =
+                new ExportacionSicaService(visitaService, autorizacion, bitacora);
 
         return new ServiciosSica(
                 new AutenticacionService(usuarios, bitacora),
@@ -103,6 +131,9 @@ public final class SicaApplication extends Application {
                 usuarios,
                 roles,
                 credencialesQr,
-                identificacion);
+                identificacion,
+                busqueda,
+                alertas,
+                exportacion);
     }
 }

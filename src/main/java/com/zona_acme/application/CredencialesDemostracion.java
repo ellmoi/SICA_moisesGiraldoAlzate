@@ -3,17 +3,18 @@ package com.zona_acme.application;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 
 /** Ofrece credenciales ficticias para los cuatro roles cuando la terminal activa el modo demo. */
 public final class CredencialesDemostracion {
-    private static final Map<String, String> CUENTAS = Map.of(
-            "Superusuario", "admin@sica.local",
-            "Supervisor de Seguridad", "supervisor@sica.local",
-            "Guarda de Seguridad", "guarda@sica.local",
-            "Funcionario de Empresa", "funcionario@sica.local");
+    private static final Map<String, List<String>> CUENTAS = Map.of(
+            "Superusuario", List.of("admin@sica.local", simulada("01"), simulada("02")),
+            "Supervisor de Seguridad", List.of("supervisor@sica.local", simulada("05"), simulada("06")),
+            "Guarda de Seguridad", List.of("guarda@sica.local", simulada("15"), simulada("16")),
+            "Funcionario de Empresa", List.of("funcionario@sica.local", simulada("35"), simulada("36")));
     private final String contrasena;
 
     public CredencialesDemostracion() {
@@ -45,10 +46,22 @@ public final class CredencialesDemostracion {
     }
 
     public Optional<Credencial> paraRol(String rol) {
-        if (rol == null || contrasena == null || contrasena.isBlank()) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(CUENTAS.get(rol)).map(email -> new Credencial(email, contrasena));
+        return correosConfigurados(rol).stream().findFirst()
+                .flatMap(email -> paraCuenta(rol, email));
+    }
+
+    List<String> correosConfigurados(String rol) {
+        return rol == null || contrasena == null || contrasena.isBlank()
+                ? List.of() : CUENTAS.getOrDefault(rol, List.of());
+    }
+
+    Optional<Credencial> paraCuenta(String rol, String email) {
+        return email != null && correosConfigurados(rol).contains(email)
+                ? Optional.of(new Credencial(email, contrasena)) : Optional.empty();
+    }
+
+    private static String simulada(String numero) {
+        return "sim6m-" + numero + "@sim6m.sica.local";
     }
 
     public record Credencial(String email, String contrasena) {

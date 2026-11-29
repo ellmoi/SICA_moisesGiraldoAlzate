@@ -25,7 +25,26 @@ public final class DatabaseConnection {
         String user = getRequiredSetting("SICA_DB_USER", "db.user");
         String password = getRequiredSetting("SICA_DB_PASSWORD", "db.password");
 
-        return DriverManager.getConnection(url, user, password);
+        Properties opciones = new Properties();
+        opciones.setProperty("user", user);
+        opciones.setProperty("password", password);
+        opciones.setProperty("connectTimeout", "3000");
+        opciones.setProperty("socketTimeout", "15000");
+        opciones.setProperty("autoReconnect", "false");
+        try {
+            return DriverManager.getConnection(url, opciones);
+        } catch (SQLException primera) {
+            if (DiagnosticoMySql.clasificar(primera) != DiagnosticoMySql.NO_DISPONIBLE
+                    || Thread.currentThread().isInterrupted()) {
+                throw primera;
+            }
+            try {
+                return DriverManager.getConnection(url, opciones);
+            } catch (SQLException segunda) {
+                segunda.addSuppressed(primera);
+                throw segunda;
+            }
+        }
     }
 
     private String getRequiredSetting(String environmentVariable, String propertyName) {
@@ -40,7 +59,7 @@ public final class DatabaseConnection {
                             + " or " + propertyName + " in config.properties.");
         }
 
-        return value.trim();
+        return propertyName.equals("db.password") ? value : value.trim();
     }
 
     private Properties loadProperties() {

@@ -89,6 +89,32 @@ class PersonaServiceTest {
                 () -> service.buscarPorDocumentoIdentidad(usuario(), "DOC-TEST-001"));
     }
 
+    @Test
+    void reutilizaLaFichaSinSolicitarDatosNiRegistrarOtraCreacion() {
+        var personas = new RepositorioPersonasFalso();
+        var auditoria = new RepositorioAuditoriaFalso();
+        Persona invitado = personas.guardar(new Persona(null, "Invitado", "DOC-INV",
+                null, Persona.TipoPersona.INVITADO, Persona.EstadoAcceso.ACTIVO, "foto"));
+        var servicio = servicio(personas, auditoria, List.of("registrar_visita", "consultar_persona"));
+
+        assertEquals(invitado, servicio.resolverInvitadoParaVisita(usuario(), " DOC-INV ", () -> {
+            throw new AssertionError("La ficha ya existe");
+        }));
+        assertTrue(auditoria.registros.isEmpty());
+    }
+
+    @Test
+    void creaUnaFichaAusenteConSuAuditoria() {
+        var personas = new RepositorioPersonasFalso();
+        var auditoria = new RepositorioAuditoriaFalso();
+        var servicio = servicio(personas, auditoria, List.of("registrar_visita", "consultar_persona", "crear_persona"));
+        Persona nueva = new Persona(null, "Invitado", "DOC-INV", null,
+                Persona.TipoPersona.INVITADO, Persona.EstadoAcceso.ACTIVO, null);
+
+        assertEquals(1, servicio.resolverInvitadoParaVisita(usuario(), "DOC-INV", () -> nueva).id());
+        assertEquals("CREACION_PERSONA", auditoria.registros.getFirst().accionRealizada());
+    }
+
     private PersonaService servicio(
             RepositorioPersonasFalso personas,
             RepositorioAuditoriaFalso auditoria,

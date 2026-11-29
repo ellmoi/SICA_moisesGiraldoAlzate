@@ -1,6 +1,16 @@
 package com.zona_acme.presentation.gui;
 
+import com.zona_acme.application.AlertasAccesoService.AlertaPermanencia;
+import com.zona_acme.application.CredencialesDemostracion;
+import com.zona_acme.application.ExpedienteDigitalService;
 import com.zona_acme.application.ReporteService.ReporteOperativo;
+import com.zona_acme.application.VisitaService.AccionVisita;
+import com.zona_acme.application.VisitaService.ContextoVisita;
+import com.zona_acme.application.automation.BandejaTrabajoService;
+import com.zona_acme.application.automation.EventoOperativoBus;
+import com.zona_acme.application.automation.MotorReglasOperativasService;
+import com.zona_acme.application.automation.ProgramadorTareasSica;
+import com.zona_acme.application.automation.SimuladorActividadControlado;
 import com.zona_acme.domain.entity.BitacoraAuditoria;
 import com.zona_acme.domain.entity.Empresa;
 import com.zona_acme.domain.entity.Incidente;
@@ -9,6 +19,7 @@ import com.zona_acme.domain.entity.Rol;
 import com.zona_acme.domain.entity.Usuario;
 import com.zona_acme.domain.entity.UsuarioReferencia;
 import com.zona_acme.domain.entity.Visita;
+import com.zona_acme.domain.repository.BusquedaSicaRepository.Resultado;
 import com.zona_acme.infrastructure.persistence.PersistenciaException;
 import com.zona_acme.presentation.console.ConsolaSica;
 import com.zona_acme.presentation.gui.CatalogoOperacionesSica.GrupoAcciones;
@@ -102,8 +113,16 @@ final class DashboardView extends BorderPane {
     private static final String SALIDAS_HOY = "Salidas de hoy";
     private static final KeyCodeCombination ATAJO_BUSQUEDA =
             new KeyCodeCombination(KeyCode.K, KeyCombination.CONTROL_DOWN);
+    private static final KeyCodeCombination ATAJO_COMANDOS =
+            new KeyCodeCombination(KeyCode.K, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCodeCombination ATAJO_PANTALLA_COMPLETA =
             new KeyCodeCombination(KeyCode.F11);
+    private static final KeyCodeCombination ATAJO_VOLVER =
+            new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN);
+    private static final KeyCodeCombination ATAJO_ACTUALIZAR =
+            new KeyCodeCombination(KeyCode.F5);
+    private static final KeyCodeCombination ATAJO_PORTERIA =
+            new KeyCodeCombination(KeyCode.P, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
 
     private enum SeveridadNotificacion {
         EDUCATIVA("AYUDA", "notification-education"),
@@ -128,20 +147,25 @@ final class DashboardView extends BorderPane {
             List<Incidente> incidentes,
             List<Visita> misPendientes,
             Integer numeroEmpresas,
-            List<Usuario> usuarios) {}
+            List<Usuario> usuarios,
+            List<BandejaTrabajoService.ElementoBandeja> bandejaPrioritaria) {}
 
     private record FiltroPersonasEstado(String texto, String tipo, String acceso, Object claveSeleccion, int pagina) {}
+
+    private record FiltroVisitasEstado(
+            String texto, String estado, LocalDate desde, LocalDate hasta, Object claveSeleccion, int pagina) {}
 
     private final Stage stage;
     private final Usuario actor;
     private final EspacioTrabajo espacioTrabajo;
     private String avisoEspacio;
     private final ServiciosSica servicios;
+    private final ExpedienteDigitalService expedienteService;
     private final Runnable cerrarSesion;
     private final Set<String> permisos;
 
-    private final TextArea resultados = new TextArea();
-    private final VBox tarjetaResultado = new VBox(10);
+    private final StackPane contenedorResultado = new StackPane();
+    private final VBox tarjetaResultado = new VBox(12);
     private final HBox accionesResultado = new HBox(8);
     private final StackPane contenido = new StackPane();
     private final Label tituloVista = new Label("Panel de control");
@@ -174,11 +198,13 @@ final class DashboardView extends BorderPane {
     private final NotificadorGui notificador;
     private final Map<Integer, String> opcionesMenu = new LinkedHashMap<>();
     private final Map<Modulo, MenuButton> menusModulo = new EnumMap<>(Modulo.class);
-    private final HBox barraModulos = new HBox(8);
+    private final Map<String, Node> navRolItems = new LinkedHashMap<>();
+    private final HBox barraModulos = new HBox(6);
     private final Deque<EntradaHistorial> historialNavegacion = new ArrayDeque<>();
     private final AtomicLong generacionVista = new AtomicLong(0);
 
     private MenuButton moduloActivo;
+    private Node navRolActivo;
     private int opcionEnCurso;
     private boolean sesionActiva = true;
     private Integer solicitudMostrada;
@@ -188,6 +214,16 @@ final class DashboardView extends BorderPane {
     private Scene escenaAtajos;
     private EntradaHistorial vistaActualHistorial;
     private FiltroPersonasEstado ultimoFiltroPersonas;
+    private FiltroVisitasEstado ultimoFiltroVisitas;
+    private String filtroEmpresaPendiente;
+    private CentroMonitoreoView monitoreoActivo;
+    private PorteriaInteligenteView porteriaActiva;
+    private final boolean modoPresentacionDisponible =
+            AccesoRapidoDemo.modoDemoActivo(new CredencialesDemostracion());
+    private final ProgramadorTareasSica programadorTareas = new ProgramadorTareasSica();
+    private final EventoOperativoBus busEventos = new EventoOperativoBus();
+    private final BandejaTrabajoService bandejaTrabajoService;
+    private final SimuladorActividadControlado simuladorControlado;
 
     DashboardView(
             Stage stage, Usuario actor, ServiciosSica servicios, Runnable cerrarSesion) {
@@ -195,8 +231,28 @@ final class DashboardView extends BorderPane {
         this.actor = Objects.requireNonNull(actor);
         espacioTrabajo = EspacioTrabajo.deRol(actor.rol().nombre());
         this.servicios = Objects.requireNonNull(servicios);
+        this.expedienteService = new ExpedienteDigitalService(
+                servicios.personas(), servicios.visitas(), servicios.incidentes(), servicios.autorizacion());
         this.cerrarSesion = Objects.requireNonNull(cerrarSesion);
         permisos = Set.copyOf(servicios.autorizacion().permisosDe(actor));
+        this.bandejaTrabajoService = new BandejaTrabajoService(
+                servicios.autorizacion(), servicios.visitas(), servicios.incidentes(), servicios.alertas());
+        MotorReglasOperativasService motorReglasSesion = new MotorReglasOperativasService(
+                servicios.autorizacion(), servicios.visitas(), servicios.personas(),
+                servicios.incidentes(), servicios.alertas());
+        this.simuladorControlado = new SimuladorActividadControlado(
+                programadorTareas, motorReglasSesion, modoPresentacionDisponible);
+        if (permisos.contains("consultar_visita")) {
+            programadorTareas.programar(
+                    "chequeo-reglas-operativas",
+                    Duration.ofSeconds(45),
+                    Duration.ofSeconds(60),
+                    () -> {
+                        if (sesionActiva) {
+                            motorReglasSesion.evaluar(actor, Duration.ofHours(4), Duration.ofHours(24));
+                        }
+                    });
+        }
         cargarConfiguracionVisualInicial();
         notificador = new NotificadorGui(
                 servicios.visitas(),
@@ -204,6 +260,7 @@ final class DashboardView extends BorderPane {
                 this::mostrarNotificacionOperativa,
                 this::mostrarErrorNotificaciones,
                 this::actualizarComprobanteSolicitud,
+                this::mostrarNotificacionSolicitudPendiente,
                 () -> Platform.runLater(() -> actualizarSaludConexion(true, null)));
         construirVista();
         ejecutar(0);
@@ -225,91 +282,112 @@ final class DashboardView extends BorderPane {
         TemaSica.aplicar(this, configuracionVisual);
         getStyleClass().addAll("dashboard-root", espacioTrabajo.estilo);
         crearBarraModulos();
-        setTop(new VBox(crearEncabezado(), barraModulos));
+        setTop(crearEncabezado());
         setCenter(crearPanelPrincipal());
         setBottom(crearBarraEstadoSistema());
     }
 
+    private boolean esTemaOscuro() {
+        return configuracionVisual != null
+                && configuracionVisual.tema() == PreferenciasAprendizaje.TemaVisual.OSCURO;
+    }
+
     private HBox crearEncabezado() {
         Label marca = new Label("S");
-        marca.getStyleClass().add("brand-mark");
+        marca.getStyleClass().add("unified-brand-mark");
         Label nombreProducto = new Label("SICA");
-        nombreProducto.getStyleClass().add("brand-name");
-        Label zona = new Label(espacioTrabajo == EspacioTrabajo.SUPERVISION ? "Supervisión" : espacioTrabajo.titulo);
-        zona.getStyleClass().add("brand-subtitle");
-        zona.setTooltip(new Tooltip(espacioTrabajo.titulo));
-        VBox titulo = new VBox(2, nombreProducto, zona);
-        HBox marcaCompleta = new HBox(12, marca, titulo);
+        nombreProducto.getStyleClass().add("unified-brand-name");
+        HBox marcaCompleta = new HBox(8, marca, nombreProducto);
         marcaCompleta.setAlignment(Pos.CENTER_LEFT);
-
-        Label usuario = new Label(actor.nombre());
-        usuario.getStyleClass().add("user-label");
-        usuario.setMinWidth(0);
-        usuario.setTooltip(new Tooltip(actor.nombre() + " · " + actor.rol().nombre()));
-        Label rolVisible = new Label(actor.rol().nombre());
-        rolVisible.getStyleClass().add("brand-subtitle");
-        rolVisible.setMinWidth(0);
-        VBox identidad = new VBox(2, usuario, rolVisible);
-
-        Button inicio = new Button("Inicio");
-        inicio.getStyleClass().addAll("button-quiet", "top-home");
-        inicio.setMinWidth(Region.USE_PREF_SIZE);
-        inicio.setOnAction(event -> {
+        marcaCompleta.setMinWidth(Region.USE_PREF_SIZE);
+        marcaCompleta.setStyle("-fx-cursor: hand;");
+        marcaCompleta.setOnMouseClicked(event -> {
             historialNavegacion.clear();
             navegar(0);
         });
 
-        botonBuscar.getStyleClass().add("button-quiet");
+        Label kbd = new Label("Ctrl+K");
+        kbd.getStyleClass().add("kbd-pill");
+        Label txtBuscar = new Label("Buscar…");
+        txtBuscar.getStyleClass().add("card-subtitle-clean");
+        HBox contenidoBuscar = new HBox(8,
+                IconosSica.crear(IconosSica.Tipo.EXPEDIENTE, 13, "#6B7280"),
+                txtBuscar,
+                kbd);
+        contenidoBuscar.setAlignment(Pos.CENTER_LEFT);
+        botonBuscar.setText(null);
+        botonBuscar.setGraphic(contenidoBuscar);
+        botonBuscar.getStyleClass().setAll("top-search-pill");
         botonBuscar.setMinWidth(Region.USE_PREF_SIZE);
-        botonBuscar.setTooltip(new Tooltip("Buscar funciones autorizadas (Ctrl+K)"));
-        botonBuscar.setAccessibleText("Buscar operaciones disponibles. Atajo Control más K.");
-        botonBuscar.setOnAction(event -> mostrarDialogoAccesos());
+        botonBuscar.setTooltip(new Tooltip("Buscador universal de registros y operaciones (Ctrl+K)"));
+        botonBuscar.setAccessibleText("Abrir buscador universal de registros. Atajo Control más K.");
+        botonBuscar.setOnAction(event -> mostrarBuscadorUniversal());
 
-        botonPreferencias.getStyleClass().add("button-quiet");
-        botonPreferencias.setMinWidth(Region.USE_PREF_SIZE);
-        botonPreferencias.setTooltip(new Tooltip("Tema, densidad y tamaño de texto"));
-        botonPreferencias.setAccessibleText("Abrir preferencias visuales");
-        botonPreferencias.setOnAction(event -> mostrarDialogoPreferencias());
-
-        botonAyuda.getStyleClass().add("button-quiet");
-        botonAyuda.setMinWidth(Region.USE_PREF_SIZE);
-        botonAyuda.setTooltip(new Tooltip("Centro de ayuda y tutorial interactivo"));
-        botonAyuda.setAccessibleText("Abrir centro de ayuda");
-        botonAyuda.setOnAction(event -> mostrarCentroAyuda());
-
-        botonPantallaCompleta.getStyleClass().add("button-quiet");
-        botonPantallaCompleta.setMinWidth(Region.USE_PREF_SIZE);
-        botonPantallaCompleta.setTooltip(new Tooltip("Alternar pantalla completa (F11)"));
-        botonPantallaCompleta.setAccessibleText("Alternar pantalla completa");
-        botonPantallaCompleta.setOnAction(event -> alternarPantallaCompleta());
-
-        Button salir = new Button("Cerrar sesión");
-        salir.getStyleClass().add("button-quiet");
-        salir.setMinWidth(Region.USE_PREF_SIZE);
-        salir.setOnAction(event -> salirDeSesion());
-
-        avisos.getStyleClass().add("session-notices");
+        avisos.getStyleClass().setAll("top-ghost-menu");
         avisos.setMinWidth(Region.USE_PREF_SIZE);
         avisos.setTooltip(new Tooltip("Avisos operativos y alertas de la sesión"));
         reiniciarMenuAvisos();
 
+        MenuButton menuOpciones = new MenuButton("Opciones");
+        menuOpciones.getStyleClass().add("top-ghost-menu");
+        menuOpciones.setMinWidth(Region.USE_PREF_SIZE);
+        menuOpciones.setTooltip(new Tooltip("Preferencias visuales, ayuda, comandos y pantalla completa"));
+        MenuItem itemComandos = new MenuItem("Centro de comandos (Ctrl+Shift+K)");
+        itemComandos.setOnAction(e -> mostrarDialogoAccesos());
+        MenuItem itemInteligencia = new MenuItem("Centro de análisis y diagnóstico");
+        itemInteligencia.setOnAction(e -> mostrarCentroInteligencia());
+        MenuItem itemPrefs = new MenuItem("Preferencias visuales y tema");
+        itemPrefs.setOnAction(e -> mostrarDialogoPreferencias());
+        MenuItem itemAyuda = new MenuItem("Centro de ayuda y tutorial");
+        itemAyuda.setOnAction(e -> mostrarCentroAyuda());
+        MenuItem itemFull = new MenuItem("Alternar pantalla completa (F11)");
+        itemFull.setOnAction(e -> alternarPantallaCompleta());
+        menuOpciones.getItems().addAll(itemComandos, itemInteligencia, itemPrefs, itemAyuda, itemFull);
+        if (modoPresentacionDisponible) {
+            MenuItem itemPres = new MenuItem("Modo presentación (demo local)");
+            itemPres.setOnAction(e -> mostrarModoPresentacion());
+            menuOpciones.getItems().addAll(new SeparatorMenuItem(), itemPres);
+        }
+
+        Node avatarUsr = AvataresSica.crearAvatarUsuario(actor, 28);
+        MenuButton menuPerfil = new MenuButton(null, avatarUsr);
+        menuPerfil.getStyleClass().add("top-ghost-menu");
+        menuPerfil.setMinWidth(Region.USE_PREF_SIZE);
+        menuPerfil.setTooltip(new Tooltip(actor.nombre() + " · " + actor.rol().nombre() + " (Perfil y cambio de cuenta)"));
+        menuPerfil.setAccessibleText("Perfil de " + actor.nombre() + " y cambio de cuenta");
+        MenuItem itemCuenta = new MenuItem(actor.nombre() + " · " + actor.rol().nombre());
+        itemCuenta.setDisable(true);
+        MenuItem itemFichaPropia = new MenuItem("Mi ficha y permisos");
+        itemFichaPropia.setOnAction(e -> FichasDetalleSica.mostrarDialogoFichaUsuario(
+                stage, actor, permisos, configuracionVisual));
+        MenuItem itemCambiarCuenta = new MenuItem("Cambiar de cuenta…");
+        itemCambiarCuenta.setOnAction(e -> salirDeSesion());
+        MenuItem itemSalirPerfil = new MenuItem("Cerrar sesión");
+        itemSalirPerfil.setOnAction(e -> salirDeSesion());
+        menuPerfil.getItems().addAll(
+                itemCuenta, new SeparatorMenuItem(),
+                itemFichaPropia, itemCambiarCuenta, new SeparatorMenuItem(), itemSalirPerfil);
+
+        Button salir = new Button("Cerrar sesión");
+        salir.getStyleClass().add("top-ghost-btn");
+        salir.setMinWidth(Region.USE_PREF_SIZE);
+        salir.setOnAction(event -> salirDeSesion());
+
         Region espacio = new Region();
-        espacio.setMinWidth(6);
+        espacio.setMinWidth(8);
         HBox encabezado = new HBox(
                 8,
                 marcaCompleta,
-                inicio,
+                barraModulos,
                 espacio,
-                avisos,
                 botonBuscar,
-                botonPreferencias,
-                botonAyuda,
-                botonPantallaCompleta,
-                identidad,
+                avisos,
+                menuOpciones,
+                menuPerfil,
                 salir);
         encabezado.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(espacio, Priority.ALWAYS);
-        encabezado.getStyleClass().add("topbar");
+        encabezado.getStyleClass().add("unified-topbar");
         return encabezado;
     }
 
@@ -325,7 +403,7 @@ final class DashboardView extends BorderPane {
         textoActividad.setVisible(false);
         textoActividad.managedProperty().bind(textoActividad.visibleProperty());
 
-        Label atajos = new Label("Ctrl+K Buscar  ·  F11 Pantalla completa");
+        Label atajos = new Label("Ctrl+K Buscar  ·  Alt+← Volver  ·  F5 Actualizar  ·  F11 Pantalla completa");
         atajos.getStyleClass().add("statusbar-text");
 
         Region espacio = new Region();
@@ -349,8 +427,26 @@ final class DashboardView extends BorderPane {
             return;
         }
         escenaAtajos = getScene();
-        escenaAtajos.getAccelerators().put(ATAJO_BUSQUEDA, this::mostrarDialogoAccesos);
+        escenaAtajos.getAccelerators().put(ATAJO_BUSQUEDA, this::mostrarBuscadorUniversal);
+        escenaAtajos.getAccelerators().put(ATAJO_COMANDOS, this::mostrarDialogoAccesos);
         escenaAtajos.getAccelerators().put(ATAJO_PANTALLA_COMPLETA, this::alternarPantallaCompleta);
+        escenaAtajos.getAccelerators().put(ATAJO_VOLVER, () -> {
+            if (barraRuta.isVisible()) {
+                regresarVistaAnterior();
+            }
+        });
+        escenaAtajos.getAccelerators().put(ATAJO_ACTUALIZAR, () -> {
+            if (vistaActualHistorial != null && vistaActualHistorial.restaurar() != null) {
+                vistaActualHistorial.restaurar().run();
+            } else {
+                ejecutar(0);
+            }
+        });
+        escenaAtajos.getAccelerators().put(ATAJO_PORTERIA, () -> {
+            if (puedeUsarCentroIdentificacion() && permisos.contains("check_in")) {
+                mostrarPorteriaInteligenteAsync();
+            }
+        });
     }
 
     private void alternarPantallaCompleta() {
@@ -358,9 +454,15 @@ final class DashboardView extends BorderPane {
     }
 
     private void crearBarraModulos() {
-        barraModulos.getStyleClass().add("module-navigation");
+        barraModulos.getStyleClass().setAll("top-nav-inline");
+        barraModulos.setSpacing(2);
         barraModulos.managedProperty().bind(barraModulos.visibleProperty());
-        barraModulos.setVisible(false);
+        barraModulos.setVisible(true);
+        barraModulos.getChildren().clear();
+        navRolItems.clear();
+        menusModulo.clear();
+        opcionesMenu.clear();
+
         List<String> opcionesPermitidas =
                 ConsolaSica.opcionesDisponibles(permisos, actor.rol().nombre());
         for (String opcion : opcionesPermitidas) {
@@ -368,25 +470,807 @@ final class DashboardView extends BorderPane {
             int numero = Integer.parseInt(opcion.substring(0, separador));
             String descripcion = opcion.substring(separador + 1).trim();
             opcionesMenu.put(numero, descripcion);
+        }
+
+        switch (espacioTrabajo) {
+            case ADMINISTRACION -> construirNavAdministracion();
+            case SUPERVISION -> construirNavSupervision();
+            case VIGILANCIA -> construirNavVigilancia();
+            case FUNCIONARIO -> construirNavFuncionario();
+            default -> construirNavGenerica(opcionesPermitidas);
+        }
+        marcarNavRolActiva("INICIO");
+    }
+
+    private void construirNavAdministracion() {
+        agregarNavBoton("INICIO", "Inicio", () -> {
+            historialNavegacion.clear();
+            navegar(0);
+        });
+
+        List<MenuItem> complejo = new ArrayList<>();
+        if (permisos.contains("consultar_empresa")) {
+            complejo.add(crearItemNav("Mapa interactivo de edificios", this::mostrarMapaEdificiosAsync));
+        }
+        agregarItemSiPermitido(complejo, 15, "Directorio de empresas");
+        agregarItemSiPermitido(complejo, 16, "Crear empresa");
+        agregarItemSiPermitido(complejo, 17, "Actualizar empresa");
+        agregarItemSiPermitido(complejo, 18, "Eliminar empresa");
+        agregarNavMenu("COMPLEJO", "Complejo", complejo, Modulo.ADMINISTRACION);
+
+        List<MenuItem> directorios = new ArrayList<>();
+        agregarItemSiPermitido(directorios, 1, "Personas (Trabajadores e Invitados)");
+        agregarItemSiPermitido(directorios, 23, "Registrar persona");
+        agregarItemSiPermitido(directorios, 24, "Actualizar persona");
+        agregarItemSiPermitido(directorios, 26, "Cambiar estado de acceso");
+        if (opcionesMenu.containsKey(19)) {
+            directorios.add(new SeparatorMenuItem());
+        }
+        agregarItemSiPermitido(directorios, 19, "Usuarios institucionales");
+        agregarItemSiPermitido(directorios, 20, "Crear usuario");
+        agregarItemSiPermitido(directorios, 21, "Actualizar usuario");
+        agregarItemSiPermitido(directorios, 22, "Eliminar usuario");
+        agregarItemSiPermitido(directorios, 25, "Eliminar persona");
+        agregarNavMenu("DIRECTORIOS", "Directorios", directorios, Modulo.ADMINISTRACION);
+
+        List<MenuItem> actividad = new ArrayList<>();
+        if (puedeUsarCentroIdentificacion()) {
+            actividad.add(crearItemNav("Portería inteligente", this::mostrarPorteriaInteligenteAsync));
+            actividad.add(crearItemNav("Centro de identificación (Facial / Carné / QR)", this::mostrarCentroIdentificacion));
+            actividad.add(new SeparatorMenuItem());
+        }
+        if (permisos.contains("consultar_visita")) {
+            actividad.add(crearItemNav("Centro de monitoreo", this::mostrarCentroMonitoreoAsync));
+            actividad.add(crearItemNav("Centro de alertas", this::mostrarCentroAlertasAsync));
+            actividad.add(crearItemNav("Centro de emergencias", this::mostrarCentroEmergenciasAsync));
+            actividad.add(crearItemNav("Calendario de visitas", this::mostrarCalendarioVisitasAsync));
+            actividad.add(crearItemNav("Gestión de vehículos", this::mostrarGestionVehiculosAsync));
+            actividad.add(crearItemNav("Relevo de turnos", this::mostrarRelevoTurnosAsync));
+            actividad.add(new SeparatorMenuItem());
+        }
+        agregarItemSiPermitido(actividad, 2, "Todas las visitas");
+        agregarItemSiPermitido(actividad, 4, "Solicitudes pendientes");
+        agregarItemSiPermitido(actividad, 5, "Aprobar solicitud");
+        agregarItemSiPermitido(actividad, 6, "Rechazar solicitud");
+        agregarItemSiPermitido(actividad, 7, "Registrar entrada");
+        agregarItemSiPermitido(actividad, 8, "Registrar salida");
+        agregarItemSiPermitido(actividad, 9, "Pase temporal por olvido");
+        agregarItemSiPermitido(actividad, 10, "Invitado no anunciado");
+        if (opcionesMenu.containsKey(12) || opcionesMenu.containsKey(11)) {
+            actividad.add(new SeparatorMenuItem());
+        }
+        agregarItemSiPermitido(actividad, 12, "Incidentes registrados");
+        agregarItemSiPermitido(actividad, 11, "Registrar incidente");
+        agregarNavMenu("ACTIVIDAD", "Actividad", actividad, Modulo.ACCESO);
+
+        List<MenuItem> config = new ArrayList<>();
+        agregarItemSiPermitido(config, 13, "Reporte operativo");
+        agregarItemSiPermitido(config, 14, "Reporte de auditoría");
+        if (permisos.contains("generar_reporte")) {
+            config.add(crearItemNav("Exportar ocupación (CSV auditado)", this::mostrarExportacionCsvOcupacion));
+        }
+        config.add(new SeparatorMenuItem());
+        config.add(crearItemNav("Preferencias visuales", this::mostrarDialogoPreferencias));
+        config.add(crearItemNav("Centro de ayuda y tutorial", this::mostrarCentroAyuda));
+        agregarNavMenu("CONFIG", "Configuración", config, Modulo.REPORTES);
+    }
+
+    private void construirNavSupervision() {
+        agregarNavBoton("INICIO", "Centro de control", () -> {
+            historialNavegacion.clear();
+            navegar(0);
+        });
+
+        List<MenuItem> movimientos = new ArrayList<>();
+        if (permisos.contains("consultar_visita")) {
+            movimientos.add(crearItemNav("Centro de monitoreo en vivo", this::mostrarCentroMonitoreoAsync));
+            movimientos.add(crearItemNav("Ocupación registrada", this::mostrarOcupacionAsync));
+            movimientos.add(crearItemNav("Centro de emergencias", this::mostrarCentroEmergenciasAsync));
+            movimientos.add(crearItemNav("Calendario de visitas", this::mostrarCalendarioVisitasAsync));
+            movimientos.add(crearItemNav("Gestión de vehículos", this::mostrarGestionVehiculosAsync));
+            movimientos.add(new SeparatorMenuItem());
+        }
+        agregarItemSiPermitido(movimientos, 2, "Consultar visitas");
+        agregarItemSiPermitido(movimientos, 1, "Consultar personas");
+        if (permisos.contains("consultar_empresa")) {
+            movimientos.add(crearItemNav("Mapa interactivo de edificios", this::mostrarMapaEdificiosAsync));
+        }
+        agregarNavMenu("MOVIMIENTOS", "Movimientos", movimientos, Modulo.ACCESO);
+
+        List<MenuItem> alertas = new ArrayList<>();
+        if (permisos.contains("consultar_visita")) {
+            alertas.add(crearItemNav("Centro de alertas de seguridad", this::mostrarCentroAlertasAsync));
+            alertas.add(crearItemNav("Relevo de turnos", this::mostrarRelevoTurnosAsync));
+        }
+        agregarItemSiPermitido(alertas, 26, "Cambiar estado de acceso");
+        if (puedeUsarCentroIdentificacion()) {
+            alertas.add(crearItemNav("Centro de identificación", this::mostrarCentroIdentificacion));
+        }
+        agregarNavMenu("ALERTAS", "Alertas", alertas, Modulo.ACCESO);
+
+        List<MenuItem> incidentes = new ArrayList<>();
+        agregarItemSiPermitido(incidentes, 12, "Consultar incidentes");
+        agregarItemSiPermitido(incidentes, 11, "Registrar incidente");
+        agregarNavMenu("INCIDENTES", "Incidentes", incidentes, Modulo.INCIDENTES);
+
+        List<MenuItem> reportes = new ArrayList<>();
+        agregarItemSiPermitido(reportes, 13, "Reporte operativo");
+        agregarItemSiPermitido(reportes, 14, "Reporte de auditoría");
+        if (permisos.contains("generar_reporte")) {
+            reportes.add(new SeparatorMenuItem());
+            reportes.add(crearItemNav("Exportar ocupación (CSV auditado)", this::mostrarExportacionCsvOcupacion));
+        }
+        agregarNavMenu("REPORTES", "Reportes", reportes, Modulo.REPORTES);
+    }
+
+    private void construirNavVigilancia() {
+        agregarNavBoton("INICIO", "Portería", () -> {
+            historialNavegacion.clear();
+            navegar(0);
+        });
+
+        List<MenuItem> control = new ArrayList<>();
+        if (puedeUsarCentroIdentificacion()) {
+            control.add(crearItemNav("Portería inteligente (Escaneo rápido)", this::mostrarPorteriaInteligenteAsync));
+            control.add(crearItemNav("Centro de identificación (Facial / Carné / QR)", this::mostrarCentroIdentificacion));
+            control.add(new SeparatorMenuItem());
+        }
+        agregarItemSiPermitido(control, 7, "Verificar y registrar entrada");
+        agregarItemSiPermitido(control, 8, "Registrar salida");
+        if (permisos.contains("consultar_visita")) {
+            control.add(new SeparatorMenuItem());
+            control.add(crearItemNav("Ocupación registrada", this::mostrarOcupacionAsync));
+            control.add(crearItemNav("Centro de emergencias", this::mostrarCentroEmergenciasAsync));
+        }
+        agregarNavMenu("CONTROL", "Acceso", control, Modulo.ACCESO);
+
+        List<MenuItem> movimientos = new ArrayList<>();
+        agregarItemSiPermitido(movimientos, 2, "Visitas del complejo");
+        agregarItemSiPermitido(movimientos, 1, "Directorio de personas");
+        if (permisos.contains("consultar_visita")) {
+            movimientos.add(crearItemNav("Calendario de visitas", this::mostrarCalendarioVisitasAsync));
+            movimientos.add(crearItemNav("Gestión de vehículos", this::mostrarGestionVehiculosAsync));
+            movimientos.add(crearItemNav("Centro de monitoreo", this::mostrarCentroMonitoreoAsync));
+        }
+        agregarNavMenu("MOVIMIENTOS", "Movimientos", movimientos, Modulo.ACCESO);
+
+        List<MenuItem> solicitudes = new ArrayList<>();
+        agregarItemSiPermitido(solicitudes, 10, "Invitado no anunciado (guiado)");
+        agregarItemSiPermitido(solicitudes, 9, "Pase temporal por olvido (guiado)");
+        agregarNavMenu("SOLICITUDES", "Solicitudes", solicitudes, Modulo.ACCESO);
+
+        List<MenuItem> novedades = new ArrayList<>();
+        if (permisos.contains("consultar_visita")) {
+            novedades.add(crearItemNav("Relevo de turnos", this::mostrarRelevoTurnosAsync));
+            novedades.add(crearItemNav("Centro de alertas", this::mostrarCentroAlertasAsync));
+        }
+        agregarItemSiPermitido(novedades, 11, "Registrar incidente");
+        agregarItemSiPermitido(novedades, 12, "Consultar incidentes");
+        agregarNavMenu("NOVEDADES", "Relevo", novedades, Modulo.INCIDENTES);
+    }
+
+    private void construirNavFuncionario() {
+        agregarNavBoton("INICIO", "Inicio", () -> {
+            historialNavegacion.clear();
+            navegar(0);
+        });
+
+        List<MenuItem> agenda = new ArrayList<>();
+        if (permisos.contains("consultar_visita")) {
+            agenda.add(crearItemNav("Calendario de visitas", this::mostrarCalendarioVisitasAsync));
+            agenda.add(crearItemNav("Centro de monitoreo", this::mostrarCentroMonitoreoAsync));
+            agenda.add(crearItemNav("Centro de emergencias", this::mostrarCentroEmergenciasAsync));
+        }
+        agregarNavMenu("AGENDA", "Agenda", agenda, Modulo.ACCESO);
+
+        List<MenuItem> invitados = new ArrayList<>();
+        agregarItemSiPermitido(invitados, 3, "Prerregistrar invitado");
+        agregarItemSiPermitido(invitados, 1, "Directorio de personas");
+        if (permisos.contains("consultar_visita")) {
+            invitados.add(crearItemNav("Vehículos asociados", this::mostrarGestionVehiculosAsync));
+        }
+        agregarNavMenu("INVITADOS", "Invitados", invitados, Modulo.ACCESO);
+
+        List<MenuItem> solicitudes = new ArrayList<>();
+        agregarItemSiPermitido(solicitudes, 4, "Bandeja de solicitudes pendientes");
+        agregarItemSiPermitido(solicitudes, 5, "Aprobar solicitud");
+        agregarItemSiPermitido(solicitudes, 6, "Rechazar solicitud");
+        agregarNavMenu("SOLICITUDES", "Solicitudes", solicitudes, Modulo.ACCESO);
+
+        List<MenuItem> historial = new ArrayList<>();
+        agregarItemSiPermitido(historial, 2, "Historial de mis visitas");
+        if (permisos.contains("consultar_visita")) {
+            historial.add(crearItemNav("Ocupación registrada", this::mostrarOcupacionAsync));
+            historial.add(crearItemNav("Centro de alertas", this::mostrarCentroAlertasAsync));
+        }
+        agregarNavMenu("HISTORIAL", "Historial", historial, Modulo.ACCESO);
+    }
+
+    private void construirNavGenerica(List<String> opcionesPermitidas) {
+        agregarNavBoton("INICIO", "Inicio", () -> {
+            historialNavegacion.clear();
+            navegar(0);
+        });
+        for (String opcion : opcionesPermitidas) {
+            int separador = opcion.indexOf('.');
+            int numero = Integer.parseInt(opcion.substring(0, separador));
+            String descripcion = opcion.substring(separador + 1).trim();
             MenuButton menu = menusModulo.computeIfAbsent(Modulo.deOpcion(numero), modulo -> {
                 MenuButton control = new MenuButton(modulo.titulo);
-                control.getStyleClass().add("module-menu");
-                MenuItem resumen = new MenuItem("Abrir " + modulo.titulo.toLowerCase(Locale.ROOT));
-                resumen.setOnAction(event -> abrirModulo(modulo));
-                control.getItems().add(resumen);
+                control.getStyleClass().add("role-nav-menu");
                 barraModulos.getChildren().add(control);
+                navRolItems.put(modulo.name(), control);
                 return control;
             });
             MenuItem item = new MenuItem(descripcion);
             item.setOnAction(event -> navegar(numero));
             menu.getItems().add(item);
         }
-        MenuButton menuAcceso = menusModulo.get(Modulo.ACCESO);
-        if (menuAcceso != null && puedeUsarCentroIdentificacion()) {
-            MenuItem centro = new MenuItem("Centro de identificación (Facial / Carné / QR / Documento)");
-            centro.setOnAction(event -> mostrarCentroIdentificacion());
-            menuAcceso.getItems().add(1, centro);
+    }
+
+    private void agregarNavBoton(String clave, String texto, Runnable accion) {
+        Button btn = new Button(texto);
+        btn.getStyleClass().add("top-nav-btn");
+        btn.setMinWidth(Region.USE_PREF_SIZE);
+        btn.setOnAction(e -> {
+            marcarNavRolActiva(clave);
+            accion.run();
+        });
+        navRolItems.put(clave, btn);
+        barraModulos.getChildren().add(btn);
+    }
+
+    private void agregarNavMenu(String clave, String texto, List<MenuItem> items, Modulo moduloRef) {
+        if (items == null || items.isEmpty()) {
+            return;
         }
+        MenuButton menu = new MenuButton(texto);
+        menu.getStyleClass().add("top-nav-menu");
+        menu.setMinWidth(Region.USE_PREF_SIZE);
+        menu.getItems().addAll(items);
+        navRolItems.put(clave, menu);
+        menusModulo.putIfAbsent(moduloRef, menu);
+        barraModulos.getChildren().add(menu);
+    }
+
+    private MenuItem crearItemNav(String texto, Runnable accion) {
+        MenuItem item = new MenuItem(texto);
+        item.setOnAction(e -> accion.run());
+        return item;
+    }
+
+    private void agregarItemSiPermitido(List<MenuItem> destino, int opcion, String etiqueta) {
+        if (opcionesMenu.containsKey(opcion)) {
+            MenuItem item = new MenuItem(etiqueta);
+            item.setOnAction(e -> navegar(opcion));
+            destino.add(item);
+        }
+    }
+
+    private void marcarNavRolActiva(String clave) {
+        if (navRolActivo != null) {
+            navRolActivo.getStyleClass().remove("top-nav-active");
+        }
+        navRolActivo = navRolItems.get(clave);
+        if (navRolActivo != null && !navRolActivo.getStyleClass().contains("top-nav-active")) {
+            navRolActivo.getStyleClass().add("top-nav-active");
+        }
+    }
+
+    private void detenerMonitoreoActivo() {
+        if (monitoreoActivo != null) {
+            monitoreoActivo.detener();
+            monitoreoActivo = null;
+        }
+        if (porteriaActiva != null) {
+            porteriaActiva.detener();
+            porteriaActiva = null;
+        }
+    }
+
+    private void mostrarCentroMonitoreoAsync() {
+        if (!permisos.contains("consultar_visita")) {
+            mostrarError("Tu cuenta no tiene permisos para consultar el centro de monitoreo.");
+            return;
+        }
+        mostrarEntornoOperativo(Modulo.ACCESO);
+        tituloVista.setText("Centro de monitoreo operativo");
+        subtituloVista.setText("Seguimiento en tiempo real desde MySQL: ocupación, movimientos, alertas y gráficos.");
+        registrarVistaNavegable("Inicio  ›  Control de acceso  ›  Centro de monitoreo", this::mostrarCentroMonitoreoAsync);
+
+        Supplier<CentroMonitoreoView.DatosMonitoreo> cargador = () -> {
+            List<Visita> visitas = servicios.visitas().buscarTodas(actor);
+            List<Visita> dentro = servicios.visitas().buscarDentro(actor);
+            List<Incidente> incs = permisos.contains("consultar_incidente")
+                    ? servicios.incidentes().buscarTodos(actor) : List.of();
+            List<Persona> pers = permisos.contains("consultar_persona")
+                    ? servicios.personas().buscarTodas(actor) : List.of();
+            return new CentroMonitoreoView.DatosMonitoreo(visitas, dentro, incs, pers, LocalDateTime.now());
+        };
+        cargarVistaAsincrona("Cargando centro de monitoreo…",
+                cargador::get,
+                datos -> {
+                    detenerMonitoreoActivo();
+                    monitoreoActivo = new CentroMonitoreoView(
+                            datos,
+                            cargador,
+                            permisos.contains("consultar_persona") ? this::mostrarHistorialPersonaAsync : null,
+                            this::mostrarCentroEmergenciasAsync,
+                            this::mostrarCalendarioVisitasAsync);
+                    contenido.getChildren().setAll(monitoreoActivo.nodo());
+                },
+                this::mostrarCentroMonitoreoAsync);
+    }
+
+    private void mostrarCentroEmergenciasAsync() {
+        if (!permisos.contains("consultar_visita")) {
+            mostrarError("Tu cuenta no tiene permisos para consultar el centro de emergencias.");
+            return;
+        }
+        mostrarEntornoOperativo(Modulo.ACCESO);
+        tituloVista.setText("Centro de emergencias");
+        subtituloVista.setText("Listado de alta legibilidad de personas con ingreso abierto registrado en SICA.");
+        registrarVistaNavegable("Inicio  ›  Control de acceso  ›  Centro de emergencias", this::mostrarCentroEmergenciasAsync);
+
+        cargarVistaAsincrona("Consultando ingresos abiertos…",
+                () -> servicios.visitas().buscarDentro(actor),
+                dentro -> contenido.getChildren().setAll(CentroEmergenciasView.construir(
+                        stage,
+                        dentro,
+                        LocalDateTime.now(),
+                        servicios.credencialesQr(),
+                        configuracionVisual,
+                        permisos.contains("consultar_persona") ? this::mostrarHistorialPersonaAsync : null,
+                        this::mostrarCentroEmergenciasAsync,
+                        permisos.contains("generar_reporte") ? this::mostrarExportacionCsvOcupacion : null)),
+                this::mostrarCentroEmergenciasAsync);
+    }
+
+    private void mostrarCalendarioVisitasAsync() {
+        if (!permisos.contains("consultar_visita")) {
+            mostrarError("Tu cuenta no tiene permisos para consultar el calendario de visitas.");
+            return;
+        }
+        mostrarEntornoOperativo(Modulo.ACCESO);
+        tituloVista.setText("Calendario de visitas");
+        subtituloVista.setText("Navega por fechas para consultar las visitas autorizadas y sus estados reales.");
+        registrarVistaNavegable("Inicio  ›  Control de acceso  ›  Calendario de visitas", this::mostrarCalendarioVisitasAsync);
+
+        cargarVistaAsincrona("Cargando calendario de visitas…",
+                () -> servicios.visitas().buscarTodas(actor),
+                visitas -> {
+                    CalendarioVisitasView cal = new CalendarioVisitasView(
+                            visitas,
+                            servicios.credencialesQr(),
+                            permisos.contains("consultar_persona") ? this::mostrarHistorialPersonaAsync : null,
+                            v -> CentroIdentificacionView.mostrarCredencialQrVisita(
+                                    stage, configuracionVisual, v, servicios.credencialesQr()),
+                            () -> navegar(2));
+                    contenido.getChildren().setAll(cal.nodo());
+                },
+                this::mostrarCalendarioVisitasAsync);
+    }
+
+    private void mostrarMapaEdificiosAsync() {
+        mostrarMapaEdificiosAsync("A");
+    }
+
+    private void mostrarMapaEdificiosAsync(String codigoInicial) {
+        if (!permisos.contains("consultar_empresa")) {
+            mostrarError("Tu cuenta no tiene permisos para consultar el mapa de edificios y empresas.");
+            return;
+        }
+        mostrarEntornoOperativo(Modulo.ADMINISTRACION);
+        if (espacioTrabajo == EspacioTrabajo.ADMINISTRACION) {
+            marcarNavRolActiva("COMPLEJO");
+        }
+        tituloVista.setText("Complejo empresarial · Edificios interactivos");
+        subtituloVista.setText("Directorio de empresas, personas vinculadas e indicadores reales por edificio.");
+        registrarVistaNavegable("Inicio  ›  Complejo empresarial  ›  Mapa de edificios",
+                () -> mostrarMapaEdificiosAsync(codigoInicial));
+
+        record DatosMapa(List<Empresa> empresas, List<Persona> personas, List<Visita> dentro) {}
+        cargarVistaAsincrona("Cargando mapa del complejo empresarial…",
+                () -> new DatosMapa(
+                        servicios.empresas().buscarTodas(actor),
+                        permisos.contains("consultar_persona") ? servicios.personas().buscarTodas(actor) : List.of(),
+                        permisos.contains("consultar_visita") ? servicios.visitas().buscarDentro(actor) : List.of()),
+                datos -> {
+                    MapaEdificiosView mapa = new MapaEdificiosView(
+                            datos.empresas(),
+                            datos.personas(),
+                            datos.dentro(),
+                            configuracionVisual.animacionesSuaves(),
+                            emp -> cargarEmpresasAsync(emp.id()),
+                            permisos.contains("consultar_persona") && permisos.contains("consultar_visita")
+                                    ? this::mostrarHistorialPersonaAsync : null,
+                            permisos.contains("consultar_persona")
+                                    ? emp -> {
+                                        filtroEmpresaPendiente = emp.nombre();
+                                        cargarPersonasAsync(null);
+                                    } : null,
+                            opcionesMenu.containsKey(23)
+                                    ? emp -> crearPersonaAsync(emp, null, Persona.TipoPersona.TRABAJADOR) : null);
+                    if (codigoInicial != null && !"A".equals(codigoInicial)) {
+                        mapa.seleccionarEdificio(codigoInicial);
+                    }
+                    contenido.getChildren().setAll(mapa.nodo());
+                    AnimacionesSica.aparecerVista(mapa.nodo(), configuracionVisual.animacionesSuaves());
+                },
+                () -> mostrarMapaEdificiosAsync(codigoInicial));
+    }
+
+    private void mostrarModoPresentacion() {
+        if (!modoPresentacionDisponible) {
+            return;
+        }
+        mostrarEntornoOperativo(Modulo.ACCESO);
+        tituloVista.setText("Modo presentación");
+        subtituloVista.setText("Accesos rápidos de demostración local, escenarios preparados y control de sesión.");
+        registrarVistaNavegable("Inicio  ›  Modo presentación", this::mostrarModoPresentacion);
+
+        VBox vista = ModoPresentacionView.construir(
+                permisos,
+                new ModoPresentacionView.AccionesPresentacion(
+                        this::mostrarCentroMonitoreoAsync,
+                        this::mostrarCentroEmergenciasAsync,
+                        this::mostrarCalendarioVisitasAsync,
+                        this::mostrarMapaEdificiosAsync,
+                        this::alternarPantallaCompleta,
+                        this::salirDeSesion,
+                        this::verificarEntradaAsync),
+                null);
+        contenido.getChildren().setAll(vista);
+    }
+
+    private void mostrarPorteriaInteligenteAsync() {
+        mostrarPorteriaInteligenteAsync(null);
+    }
+
+    private void mostrarPorteriaInteligenteAsync(String consultaInicial) {
+        if (!puedeUsarCentroIdentificacion()) {
+            mostrarError("Tu cuenta no tiene permisos para operar la portería inteligente.");
+            return;
+        }
+        opcionEnCurso = 7;
+        mostrarEntornoOperativo(Modulo.ACCESO);
+        tituloVista.setText("Portería inteligente");
+        subtituloVista.setText("Verificación rápida por documento, carné empresarial o código QR firmado con auditoría en MySQL.");
+        registrarVistaNavegable("Inicio  ›  Control de acceso  ›  Portería inteligente", this::mostrarPorteriaInteligenteAsync);
+
+        cargarVistaAsincrona("Inicializando portería inteligente…",
+                () -> servicios.visitas().buscarTodas(actor),
+                visitas -> {
+                    detenerMonitoreoActivo();
+                    PorteriaInteligenteView.AccionesPorteria acciones = new PorteriaInteligenteView.AccionesPorteria() {
+                        @Override
+                        public void registrarEntrada(Persona persona, Visita visitaAprobada, String tokenQr) {
+                            if (visitaAprobada == null || !confirmar(
+                                    "¿Registrar la entrada de " + persona.nombre()
+                                            + " (Visita #" + visitaAprobada.id() + ")?")) {
+                                return;
+                            }
+                            var destino = porteriaActiva;
+                            cargarDatosParaDialogo("Registrando entrada…",
+                                    () -> tokenQr == null
+                                            ? servicios.visitas().registrarEntrada(actor, visitaAprobada.id())
+                                            : servicios.identificacion().registrarEntradaPorQr(actor, tokenQr),
+                                    ingresada -> {
+                                        publicarEventoConfirmado(
+                                                EventoOperativoBus.TipoEvento.ENTRADA_REGISTRADA,
+                                                ingresada.id(),
+                                                "Entrada registrada para " + persona.nombre());
+                                        mostrarNotificacionInformativa("Entrada registrada para " + persona.nombre() + ".");
+                                        if (destino != null && destino == porteriaActiva) {
+                                            destino.completarOperacionYPrepararSiguiente(
+                                                    "Entrada registrada · Visita #" + ingresada.id(),
+                                                    "Ingreso confirmado para " + persona.nombre() + " (" + persona.documentoIdentidad() + ").",
+                                                    persona,
+                                                    null);
+                                            refrescarMovimientosPorteria(destino);
+                                        }
+                                    });
+                        }
+
+                        @Override
+                        public void registrarSalida(Visita visitaDentro) {
+                            if (visitaDentro == null || !confirmar(
+                                    "¿Registrar la salida de " + visitaDentro.persona().nombre()
+                                            + " (Visita #" + visitaDentro.id() + ")?")) {
+                                return;
+                            }
+                            var destino = porteriaActiva;
+                            cargarDatosParaDialogo("Registrando salida…",
+                                    () -> servicios.visitas().registrarSalida(actor, visitaDentro.id()),
+                                    salida -> {
+                                        publicarEventoConfirmado(
+                                                EventoOperativoBus.TipoEvento.SALIDA_REGISTRADA,
+                                                salida.id(),
+                                                "Salida registrada para " + visitaDentro.persona().nombre());
+                                        mostrarNotificacionInformativa("Salida registrada para "
+                                                + visitaDentro.persona().nombre() + ".");
+                                        if (destino != null && destino == porteriaActiva) {
+                                            destino.completarOperacionYPrepararSiguiente(
+                                                    "Salida registrada · Visita #" + salida.id(),
+                                                    "Egreso confirmado para " + visitaDentro.persona().nombre() + " (" + visitaDentro.persona().documentoIdentidad() + ").",
+                                                    visitaDentro.persona(),
+                                                    null);
+                                            refrescarMovimientosPorteria(destino);
+                                        }
+                                    });
+                        }
+
+                        @Override
+                        public void solicitarInvitadoNoAnunciado() {
+                            solicitarInvitadoNoAnunciado(null);
+                        }
+
+                        @Override
+                        public void solicitarInvitadoNoAnunciado(String documentoInicial) {
+                            registrarInvitadoNoAnunciadoAsync(documentoInicial, solicitud -> {
+                                if (porteriaActiva != null) {
+                                    cargarDatosParaDialogo("Actualizando portería…",
+                                            () -> servicios.visitas().buscarTodas(actor),
+                                            actualizadas -> porteriaActiva.completarOperacionYPrepararSiguiente(
+                                                    "Solicitud #" + solicitud.id() + " enviada",
+                                                    "Esperando aprobación de " + nombreUsuarioVisita(solicitud.funcionarioAnfitrion())
+                                                            + " para " + solicitud.persona().nombre() + ".",
+                                                    solicitud.persona(),
+                                                    actualizadas));
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void solicitarPaseTemporal(Persona persona) {
+                            registrarPaseTemporalAsync(persona, solicitud -> {
+                                if (porteriaActiva != null) {
+                                    cargarDatosParaDialogo("Actualizando portería…",
+                                            () -> servicios.visitas().buscarTodas(actor),
+                                            actualizadas -> porteriaActiva.completarOperacionYPrepararSiguiente(
+                                                    "Pase temporal #" + solicitud.id() + " solicitado",
+                                                    "Esperando decisión de " + nombreUsuarioVisita(solicitud.funcionarioAnfitrion())
+                                                            + " para " + solicitud.persona().nombre() + ".",
+                                                    solicitud.persona(),
+                                                    actualizadas));
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void registrarIncidente(Visita visita) {
+                            registrarIncidenteAsync(visita);
+                        }
+
+                        @Override
+                        public void abrirExpediente(Persona persona) {
+                            mostrarHistorialPersonaAsync(persona);
+                        }
+
+                        @Override
+                        public void abrirCarne(Persona persona) {
+                            CentroIdentificacionView.mostrarCarneDigital(stage, configuracionVisual, persona);
+                        }
+
+                        @Override
+                        public void abrirRelevoTurno() {
+                            mostrarRelevoTurnosAsync();
+                        }
+
+                        @Override
+                        public void abrirCentroIdentificacionCompleto() {
+                            mostrarCentroIdentificacion();
+                        }
+                    };
+                    porteriaActiva = new PorteriaInteligenteView(
+                            actor,
+                            permisos,
+                            servicios.identificacion(),
+                            servicios.credencialesQr(),
+                            visitas,
+                            acciones);
+                    porteriaActiva.iniciarReloj();
+                    contenido.getChildren().setAll(porteriaActiva.nodo());
+                    AnimacionesSica.aparecerVista(porteriaActiva.nodo(), configuracionVisual.animacionesSuaves());
+                    if (consultaInicial != null && !consultaInicial.isBlank()) {
+                        porteriaActiva.consultarDocumento(consultaInicial);
+                    }
+                },
+                () -> mostrarPorteriaInteligenteAsync(consultaInicial));
+    }
+
+    private void mostrarCentroInteligencia() {
+        detenerMonitoreoActivo();
+        mostrarEntornoOperativo(Modulo.REPORTES);
+        tituloVista.setText("Centro de análisis, automatización y diagnóstico");
+        subtituloVista.setText("Bandeja operativa, reglas, integridad, estadísticas, asistente basado en reglas y salud del sistema.");
+        registrarVistaNavegable("Inicio  ›  Centro de análisis y diagnóstico", this::mostrarCentroInteligencia);
+        contenido.getChildren().setAll(CentroInteligenciaView.construir(
+                actor, permisos, servicios, programadorTareas, busEventos, simuladorControlado));
+    }
+
+    private void publicarEventoConfirmado(
+            EventoOperativoBus.TipoEvento tipo, Integer registroId, String resumen) {
+        String clave = tipo.name() + ":" + (registroId == null ? "0" : registroId) + ":" + System.nanoTime();
+        busEventos.publicarConfirmado(new EventoOperativoBus.EventoOperativo(
+                clave, tipo, registroId, actor.nombre(), LocalDateTime.now(), resumen));
+    }
+
+    private void mostrarCentroAlertasAsync() {
+        if (!permisos.contains("consultar_visita")) {
+            mostrarError("Tu cuenta no tiene permisos para consultar el centro de alertas.");
+            return;
+        }
+        mostrarEntornoOperativo(Modulo.ACCESO);
+        tituloVista.setText("Centro de alertas de seguridad");
+        subtituloVista.setText("Permanencias prolongadas, incidentes recientes, solicitudes pendientes y personas restringidas.");
+        registrarVistaNavegable("Inicio  ›  Control de acceso  ›  Centro de alertas", this::mostrarCentroAlertasAsync);
+
+        record DatosAlertas(
+                List<AlertaPermanencia> permanencias,
+                List<Visita> visitas,
+                List<Incidente> incidentes,
+                List<Persona> personas) {}
+        cargarVistaAsincrona("Consolidando alertas de seguridad…",
+                () -> new DatosAlertas(
+                        servicios.alertas().consultarPermanenciasProlongadas(actor, Duration.ofHours(2)),
+                        servicios.visitas().buscarTodas(actor),
+                        permisos.contains("consultar_incidente") ? servicios.incidentes().buscarTodos(actor) : List.of(),
+                        permisos.contains("consultar_persona") ? servicios.personas().buscarTodas(actor) : List.of()),
+                datos -> {
+                    CentroAlertasView vistaAlertas = new CentroAlertasView(
+                            actor,
+                            servicios.alertas(),
+                            datos.permanencias(),
+                            datos.visitas(),
+                            datos.incidentes(),
+                            datos.personas(),
+                            permisos.contains("consultar_persona") ? this::mostrarHistorialPersonaAsync : null);
+                    contenido.getChildren().setAll(vistaAlertas.nodo());
+                },
+                this::mostrarCentroAlertasAsync);
+    }
+
+    private void mostrarGestionVehiculosAsync() {
+        if (!permisos.contains("consultar_visita")) {
+            mostrarError("Tu cuenta no tiene permisos para consultar vehículos vinculados a visitas.");
+            return;
+        }
+        mostrarEntornoOperativo(Modulo.ACCESO);
+        tituloVista.setText("Gestión visual de vehículos");
+        subtituloVista.setText("Placas vinculadas a visitas registradas en MySQL, ingresos abiertos e historial por vehículo.");
+        registrarVistaNavegable("Inicio  ›  Control de acceso  ›  Vehículos", this::mostrarGestionVehiculosAsync);
+
+        cargarVistaAsincrona("Consultando registros vehiculares…",
+                () -> servicios.visitas().buscarTodas(actor),
+                visitas -> contenido.getChildren().setAll(GestionVehiculosView.construir(
+                        visitas,
+                        permisos.contains("consultar_persona") ? this::mostrarHistorialPersonaAsync : null)),
+                this::mostrarGestionVehiculosAsync);
+    }
+
+    private void mostrarRelevoTurnosAsync() {
+        if (!permisos.contains("consultar_visita")) {
+            mostrarError("Tu cuenta no tiene permisos para consultar el relevo de turnos.");
+            return;
+        }
+        mostrarEntornoOperativo(Modulo.ACCESO);
+        tituloVista.setText("Relevo de turnos de vigilancia");
+        subtituloVista.setText("Corte operativo real para entrega de turno e impresión de acta de vigilancia.");
+        registrarVistaNavegable("Inicio  ›  Control de acceso  ›  Relevo de turnos", this::mostrarRelevoTurnosAsync);
+
+        record DatosRelevo(
+                List<Visita> abiertas,
+                List<Visita> pendientes,
+                List<Incidente> incidentesRecientes,
+                List<AlertaPermanencia> alertas) {}
+        cargarVistaAsincrona("Preparando corte de relevo de turno…",
+                () -> {
+                    List<Visita> todas = servicios.visitas().buscarTodas(actor);
+                    List<Visita> abiertas = todas.stream()
+                            .filter(v -> v.estado() == Visita.EstadoVisita.DENTRO)
+                            .toList();
+                    List<Visita> pendientes = todas.stream()
+                            .filter(this::estaPendiente)
+                            .toList();
+                    LocalDateTime hace48h = LocalDateTime.now().minusHours(48);
+                    List<Incidente> incs = permisos.contains("consultar_incidente")
+                            ? servicios.incidentes().buscarTodos(actor).stream()
+                                    .filter(i -> !i.fecha().isBefore(hace48h)).toList()
+                            : List.of();
+                    List<AlertaPermanencia> alertas =
+                            servicios.alertas().consultarPermanenciasProlongadas(actor, Duration.ofHours(2));
+                    return new DatosRelevo(abiertas, pendientes, incs, alertas);
+                },
+                datos -> contenido.getChildren().setAll(RelevoTurnosView.construir(
+                        stage,
+                        actor,
+                        LocalDateTime.now(),
+                        datos.abiertas(),
+                        datos.pendientes(),
+                        datos.incidentesRecientes(),
+                        datos.alertas())),
+                this::mostrarRelevoTurnosAsync);
+    }
+
+    private void mostrarExportacionCsvOcupacion() {
+        if (!permisos.contains("generar_reporte")) {
+            mostrarError("Tu cuenta no tiene permisos para exportar reportes de ocupación.");
+            return;
+        }
+        ExportacionDocumentalDialog.mostrarExportacionCsvOcupacion(
+                stage, actor, servicios.exportacion(), configuracionVisual);
+    }
+
+    private void mostrarBuscadorUniversal() {
+        if (!sesionActiva) {
+            return;
+        }
+        if (BuscadorUniversalDialog.categoriasAutorizadas(permisos).isEmpty()) {
+            mostrarDialogoAccesos();
+            return;
+        }
+        BuscadorUniversalDialog.mostrar(
+                stage,
+                actor,
+                permisos,
+                servicios.busqueda(),
+                configuracionVisual,
+                this::abrirResultadoBusquedaGlobal,
+                permisos.contains("consultar_empresa") ? this::mostrarMapaEdificiosAsync : null,
+                this::mostrarDialogoAccesos);
+    }
+
+    private void abrirResultadoBusquedaGlobal(Resultado resultado) {
+        if (resultado == null) {
+            return;
+        }
+        switch (resultado.categoria()) {
+            case PERSONAS, TRABAJADORES, INVITADOS -> {
+                if (permisos.contains("consultar_persona") && permisos.contains("consultar_visita")) {
+                    cargarDatosParaDialogo("Abriendo expediente de " + resultado.titulo() + "…",
+                            () -> servicios.personas().buscarPorId(actor, resultado.id()),
+                            persona -> {
+                                if (persona != null) {
+                                    mostrarHistorialPersonaAsync(persona);
+                                } else {
+                                    cargarPersonasAsync(resultado.id());
+                                }
+                            });
+                } else if (permisos.contains("consultar_persona")) {
+                    cargarPersonasAsync(resultado.id());
+                }
+            }
+            case EMPRESAS -> {
+                if (permisos.contains("consultar_empresa")) {
+                    cargarEmpresasAsync(resultado.id());
+                }
+            }
+            case USUARIOS -> {
+                if (permisos.contains("consultar_usuario")) {
+                    cargarUsuariosAsync(resultado.id());
+                }
+            }
+            case VISITAS, VEHICULOS -> {
+                if (permisos.contains("consultar_visita")) {
+                    cargarVisitasAsync("Visitas", 2, TODAS_VISITAS, resultado.id());
+                }
+            }
+            case SOLICITUDES -> {
+                if (permisos.contains("aprobar_visita")) {
+                    cargarVisitasAsync("Solicitudes pendientes", 4, TODAS_VISITAS, resultado.id());
+                }
+            }
+            case INCIDENTES -> {
+                if (permisos.contains("consultar_incidente")) {
+                    cargarIncidentesAsync(resultado.id());
+                }
+            }
+        }
+    }
+
+    private boolean canOpenPorteriaDirectly() {
+        return puedeUsarCentroIdentificacion() && permisos.contains("check_in");
     }
 
     private boolean puedeUsarCentroIdentificacion() {
@@ -502,15 +1386,10 @@ final class DashboardView extends BorderPane {
         cajaNotificacion.setVisible(false);
         cajaNotificacion.managedProperty().bind(cajaNotificacion.visibleProperty());
 
-        resultados.setEditable(false);
-        resultados.setWrapText(true);
-        resultados.setPromptText("Los resultados de la operación aparecerán aquí.");
-        resultados.getStyleClass().add("results-text");
-        resultados.setPrefRowCount(8);
         Label detalleResultado = new Label("Detalle de la operación");
         detalleResultado.getStyleClass().add("section-title");
         tarjetaResultado.getStyleClass().add("operation-card");
-        tarjetaResultado.getChildren().addAll(detalleResultado, resultados, accionesResultado);
+        tarjetaResultado.getChildren().addAll(detalleResultado, contenedorResultado, accionesResultado);
         accionesResultado.visibleProperty().bind(Bindings.isNotEmpty(accionesResultado.getChildren()));
         accionesResultado.managedProperty().bind(accionesResultado.visibleProperty());
 
@@ -634,31 +1513,34 @@ final class DashboardView extends BorderPane {
             }
             actualizarActividad(null);
             Throwable error = tarea.getException();
-            if (error instanceof PersistenciaException) {
+            MensajesSica.MensajeClaro claro = MensajesSica.clasificar(error, descripcion);
+            if (claro.categoria() == MensajesSica.Categoria.CONEXION) {
                 actualizarSaludConexion(false, "Sin conexión o error de consulta en MySQL");
-                mostrarErrorEnContenido(
-                        "No se pudo consultar la base de datos",
-                        error.getMessage() + "\nVerifica que MySQL esté disponible e inténtalo nuevamente.",
-                        reintentar);
-            } else if (error instanceof SecurityException) {
-                mostrarErrorEnContenido(
-                        "Acceso restringido",
-                        error.getMessage(),
-                        () -> ejecutar(0));
-            } else if (error instanceof IllegalArgumentException || error instanceof IllegalStateException) {
-                mostrarErrorEnContenido("Operación no disponible", error.getMessage(), reintentar);
+                mostrarErrorEnContenido(claro.titulo(), claro.textoCompleto(), reintentar);
+            } else if (claro.categoria() == MensajesSica.Categoria.PERMISOS) {
+                mostrarErrorEnContenido(claro.titulo(), claro.textoCompleto(), () -> ejecutar(0));
             } else {
-                System.getLogger(DashboardView.class.getName()).log(
-                        System.Logger.Level.ERROR, "Error inesperado en consulta de vista", error);
-                mostrarErrorEnContenido(
-                        "Error inesperado",
-                        "Ocurrió un problema al cargar la información solicitada.",
-                        reintentar);
+                if (claro.categoria() != MensajesSica.Categoria.VALIDACION
+                        && claro.categoria() != MensajesSica.Categoria.RESTRICCION
+                        && claro.categoria() != MensajesSica.Categoria.NO_ENCONTRADO) {
+                    System.getLogger(DashboardView.class.getName()).log(
+                            System.Logger.Level.ERROR, "Error inesperado en consulta de vista", error);
+                }
+                mostrarErrorEnContenido(claro.titulo(), claro.textoCompleto(), reintentar);
             }
         });
         Thread hilo = new Thread(tarea, "sica-carga-vista");
         hilo.setDaemon(true);
         hilo.start();
+    }
+
+    private void refrescarMovimientosPorteria(PorteriaInteligenteView destino) {
+        cargarDatosParaDialogo("Actualizando movimientos de portería…",
+                () -> servicios.visitas().buscarTodas(actor), movimientos -> {
+                    if (destino == porteriaActiva) {
+                        destino.actualizarMovimientos(movimientos);
+                    }
+                });
     }
 
     private <T> void cargarDatosParaDialogo(
@@ -684,12 +1566,11 @@ final class DashboardView extends BorderPane {
             }
             actualizarActividad(null);
             Throwable error = tarea.getException();
-            if (error instanceof PersistenciaException) {
+            MensajesSica.MensajeClaro claro = MensajesSica.clasificar(error, descripcion);
+            if (claro.categoria() == MensajesSica.Categoria.CONEXION) {
                 actualizarSaludConexion(false, "Error de conexión a MySQL");
             }
-            mostrarError(error != null && error.getMessage() != null
-                    ? error.getMessage()
-                    : "No se pudieron cargar los datos necesarios para el formulario.");
+            mostrarMensajeClaro(claro);
         });
         Thread hilo = new Thread(tarea, "sica-carga-dialogo");
         hilo.setDaemon(true);
@@ -737,31 +1618,56 @@ final class DashboardView extends BorderPane {
     // =========================================================================
 
     private void preRegistrarInvitado() {
-        TextField nombre = new TextField();
+        preRegistrarInvitadoAsync(null);
+    }
+
+    private void preRegistrarInvitadoAsync(Persona invitadoContexto) {
+        TextField nombre = new TextField(invitadoContexto == null ? "" : invitadoContexto.nombre());
         nombre.setPromptText("Nombre completo del invitado");
-        TextField documento = new TextField();
+        TextField documento = new TextField(invitadoContexto == null ? "" : invitadoContexto.documentoIdentidad());
         documento.setPromptText("Número de documento de identidad");
-        TextField foto = new TextField();
-        foto.setPromptText("https://… (opcional)");
+        TextField foto = new TextField(invitadoContexto == null || invitadoContexto.urlFoto() == null
+                ? "" : invitadoContexto.urlFoto());
+        foto.setPromptText("Referencia o URL de foto (opcional)");
         SelectorFechaHora fechaHora = new SelectorFechaHora(
                 LocalDateTime.now().plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0),
                 "Fecha y hora programada");
         TextField placa = new TextField();
         placa.setPromptText("Ej. ABC123 (opcional)");
 
+        Label estadoDoc = new Label(invitadoContexto != null
+                ? "✓ Contexto de expediente cargado: se reutilizará la ficha de " + invitadoContexto.nombre() + "."
+                : "Si el invitado ya estuvo antes, ingresa su documento para reutilizar sus datos.");
+        estadoDoc.getStyleClass().add("form-hint");
+        estadoDoc.setWrapText(true);
+        Button btnComprobar = new Button("Comprobar documento");
+        btnComprobar.getStyleClass().add("quick-action-button");
+        btnComprobar.setDisable(!permisos.contains("consultar_persona"));
+        btnComprobar.setOnAction(e -> comprobarDocumentoEnFormulario(documento.getText(), encontrado -> {
+            if (encontrado == null) {
+                estadoDoc.setText("Documento nuevo: completa nombre para crear la ficha del invitado.");
+                nombre.requestFocus();
+            } else if (encontrado.tipoPersona() != Persona.TipoPersona.INVITADO) {
+                estadoDoc.setText("⚠ Pertenece a un trabajador (" + encontrado.nombre() + "). Usa pase temporal o portería.");
+            } else {
+                nombre.setText(encontrado.nombre());
+                foto.setText(encontrado.urlFoto() == null ? "" : encontrado.urlFoto());
+                estadoDoc.setText("✓ Invitado encontrado: " + encontrado.nombre() + " (" + estadoAcceso(encontrado) + ").");
+            }
+        }));
+        HBox filaDoc = new HBox(8, documento, btnComprobar);
+        HBox.setHgrow(documento, Priority.ALWAYS);
+
         new FormularioDialogo<Visita>(
                 stage, configuracionVisual, "Prerregistrar invitado",
                 "La visita quedará aprobada automáticamente bajo tu cuenta anfitriona", "Guardar prerregistro")
-                .agregarCampo("Nombre", true, nombre)
-                .agregarCampo("Documento", true, documento)
+                .agregarCampo("Documento", true, new VBox(4, filaDoc, estadoDoc))
+                .agregarCampo("Nombre (si es nuevo)", false, nombre)
                 .agregarCampo("Fecha y hora programada", true, fechaHora)
                 .agregarCampo("Placa de vehículo", false, placa)
-                .agregarCampo("URL de foto", false, foto)
+                .agregarCampo("Referencia de foto", false, foto)
                 .mostrarYEjecutar(
                         () -> {
-                            if (nombre.getText().isBlank()) {
-                                return ResultadoValidacion.error("El nombre del invitado es obligatorio.", nombre);
-                            }
                             if (documento.getText().isBlank()) {
                                 return ResultadoValidacion.error("El documento de identidad es obligatorio.", documento);
                             }
@@ -771,9 +1677,9 @@ final class DashboardView extends BorderPane {
                             return ResultadoValidacion.ok();
                         },
                         () -> {
-                            Persona invitado = servicios.personas().crear(
-                                    actor,
-                                    nuevaPersona(
+                            Persona invitado = servicios.personas().resolverInvitadoParaVisita(
+                                    actor, documento.getText(),
+                                    () -> nuevaPersona(
                                             nombre.getText().trim(),
                                             documento.getText().trim(),
                                             null,
@@ -788,6 +1694,29 @@ final class DashboardView extends BorderPane {
                                     + visita.persona().nombre() + ".");
                         },
                         this::actualizarActividad);
+    }
+
+    private void comprobarDocumentoEnFormulario(String documento, Consumer<Persona> resultado) {
+        String doc = documento == null ? "" : documento.trim();
+        if (doc.isEmpty() || !permisos.contains("consultar_persona")) {
+            resultado.accept(null);
+            return;
+        }
+        Task<Persona> t = new Task<>() {
+            @Override
+            protected Persona call() {
+                try {
+                    return servicios.personas().buscarPorDocumentoIdentidad(actor, doc);
+                } catch (IllegalArgumentException noEncontrado) {
+                    return null;
+                }
+            }
+        };
+        t.setOnSucceeded(ev -> resultado.accept(t.getValue()));
+        t.setOnFailed(ev -> resultado.accept(null));
+        Thread h = new Thread(t, "sica-lookup-doc");
+        h.setDaemon(true);
+        h.start();
     }
 
     private void decidirSolicitudAsync(boolean aprobar, Visita preseleccionada) {
@@ -833,6 +1762,12 @@ final class DashboardView extends BorderPane {
                                     },
                                     () -> procesarSolicitud(selector.valorSeleccionado().id(), aprobar),
                                     visita -> {
+                                        publicarEventoConfirmado(
+                                                aprobar
+                                                        ? EventoOperativoBus.TipoEvento.SOLICITUD_APROBADA
+                                                        : EventoOperativoBus.TipoEvento.SOLICITUD_RECHAZADA,
+                                                visita.id(),
+                                                "Solicitud #" + visita.id() + (aprobar ? " aprobada" : " rechazada"));
                                         mostrarObjeto(aprobar ? "Solicitud aprobada" : "Solicitud rechazada", visita);
                                         mostrarNotificacionInformativa("Solicitud #" + visita.id()
                                                 + (aprobar ? " aprobada." : " rechazada."));
@@ -849,6 +1784,12 @@ final class DashboardView extends BorderPane {
         cargarDatosParaDialogo(aprobar ? "Aprobando solicitud…" : "Rechazando solicitud…",
                 () -> procesarSolicitud(visita.id(), aprobar),
                 decidida -> {
+                    publicarEventoConfirmado(
+                            aprobar
+                                    ? EventoOperativoBus.TipoEvento.SOLICITUD_APROBADA
+                                    : EventoOperativoBus.TipoEvento.SOLICITUD_RECHAZADA,
+                            decidida.id(),
+                            "Solicitud #" + decidida.id() + (aprobar ? " aprobada" : " rechazada"));
                     mostrarNotificacionInformativa("Solicitud #" + decidida.id()
                             + (aprobar ? " aprobada." : " rechazada."));
                     if (alFinalizar != null) {
@@ -960,6 +1901,10 @@ final class DashboardView extends BorderPane {
             cargarDatosParaDialogo("Registrando entrada…",
                     () -> servicios.visitas().registrarEntrada(actor, objetivo.id()),
                     ingresada -> {
+                        publicarEventoConfirmado(
+                                EventoOperativoBus.TipoEvento.ENTRADA_REGISTRADA,
+                                ingresada.id(),
+                                "Entrada registrada para " + persona.nombre());
                         mostrarObjeto("Entrada registrada", ingresada);
                         mostrarNotificacionInformativa("Entrada registrada para " + persona.nombre() + ".");
                     });
@@ -975,6 +1920,10 @@ final class DashboardView extends BorderPane {
             cargarDatosParaDialogo("Registrando salida…",
                     () -> servicios.visitas().registrarSalida(actor, preseleccionada.id()),
                     salida -> {
+                        publicarEventoConfirmado(
+                                EventoOperativoBus.TipoEvento.SALIDA_REGISTRADA,
+                                salida.id(),
+                                "Salida registrada para " + salida.persona().nombre());
                         mostrarObjeto("Salida registrada", salida);
                         mostrarNotificacionInformativa("Salida registrada para "
                                 + salida.persona().nombre() + ".");
@@ -1006,6 +1955,10 @@ final class DashboardView extends BorderPane {
                                                 : ResultadoValidacion.ok(),
                                         () -> servicios.visitas().registrarSalida(actor, selector.valorSeleccionado().id()),
                                         salida -> {
+                                            publicarEventoConfirmado(
+                                                    EventoOperativoBus.TipoEvento.SALIDA_REGISTRADA,
+                                                    salida.id(),
+                                                    "Salida registrada para " + salida.persona().nombre());
                                             mostrarObjeto("Salida registrada", salida);
                                             mostrarNotificacionInformativa("Salida registrada para "
                                                     + salida.persona().nombre() + ".");
@@ -1031,6 +1984,11 @@ final class DashboardView extends BorderPane {
     }
 
     private void registrarPaseTemporalAsync(Persona trabajadorPreseleccionado) {
+        registrarPaseTemporalAsync(trabajadorPreseleccionado, null);
+    }
+
+    private void registrarPaseTemporalAsync(
+            Persona trabajadorPreseleccionado, Consumer<Visita> alCompletarPersonalizado) {
         record DatosPase(List<Persona> trabajadores, List<UsuarioReferencia> anfitriones) {}
         cargarDatosParaDialogo("Cargando trabajadores y funcionarios anfitriones…",
                 () -> {
@@ -1062,10 +2020,29 @@ final class DashboardView extends BorderPane {
                             "Buscar funcionario anfitrión…",
                             "Selecciona el funcionario anfitrión");
 
+                    StepperSica stepper = new StepperSica(List.of(
+                            new StepperSica.DefinicionPaso("Trabajador", "Identifica al trabajador activo que olvidó su carné"),
+                            new StepperSica.DefinicionPaso("Anfitrión", "Selecciona el funcionario que autorizará hoy"),
+                            new StepperSica.DefinicionPaso("Solicitud", "Envía la solicitud válida únicamente para el día actual"),
+                            new StepperSica.DefinicionPaso("Autorización", "Espera decisión del anfitrión antes de registrar entrada")),
+                            trabajadorPreseleccionado == null ? 0 : 1,
+                            configuracionVisual.animacionesSuaves());
+                    selTrabajador.combo().valueProperty().addListener((o, a, v) -> {
+                        if (v != null && stepper.pasoActual() < 1) {
+                            stepper.irAPaso(1);
+                        }
+                    });
+                    selAnfitrion.combo().valueProperty().addListener((o, a, v) -> {
+                        if (v != null && selTrabajador.valorSeleccionado() != null) {
+                            stepper.irAPaso(2);
+                        }
+                    });
+
                     new FormularioDialogo<Visita>(
                             stage, configuracionVisual, "Pase temporal por olvido de carné",
-                            "La solicitud quedará pendiente y solo podrá aprobarse el día de hoy",
+                            "Flujo guiado · la solicitud solo podrá aprobarse el día de hoy",
                             "Enviar solicitud")
+                            .agregarEncabezado(stepper)
                             .agregarCampo("Trabajador", true, selTrabajador)
                             .agregarCampo("Funcionario anfitrión", true, selAnfitrion)
                             .mostrarYEjecutar(
@@ -1083,17 +2060,30 @@ final class DashboardView extends BorderPane {
                                     () -> servicios.visitas().registrarPaseTemporal(
                                             actor, selTrabajador.valorSeleccionado(), selAnfitrion.valorSeleccionado()),
                                     solicitud -> {
+                                        publicarEventoConfirmado(
+                                                EventoOperativoBus.TipoEvento.SOLICITUD_CREADA,
+                                                solicitud.id(),
+                                                "Solicitud de pase temporal #" + solicitud.id());
                                         notificador.vigilarSolicitud(solicitud.id());
-                                        mostrarObjeto("Solicitud de pase temporal", solicitud);
                                         solicitudMostrada = solicitud.id();
                                         mostrarNotificacionInformativa(
                                                 "Solicitud de pase temporal #" + solicitud.id() + " enviada al anfitrión.");
+                                        if (alCompletarPersonalizado != null) {
+                                            alCompletarPersonalizado.accept(solicitud);
+                                        } else {
+                                            mostrarObjeto("Solicitud de pase temporal", solicitud);
+                                        }
                                     },
                                     this::actualizarActividad);
                 });
     }
 
     private void registrarInvitadoNoAnunciadoAsync() {
+        registrarInvitadoNoAnunciadoAsync(null, null);
+    }
+
+    private void registrarInvitadoNoAnunciadoAsync(
+            String documentoInicial, Consumer<Visita> alCompletarPersonalizado) {
         cargarDatosParaDialogo("Cargando funcionarios anfitriones…",
                 this::cargarFuncionariosActivos,
                 anfitriones -> {
@@ -1104,30 +2094,73 @@ final class DashboardView extends BorderPane {
                             "Selecciona el funcionario anfitrión");
                     TextField nombre = new TextField();
                     nombre.setPromptText("Nombre completo del visitante");
-                    TextField documento = new TextField();
+                    TextField documento = new TextField(documentoInicial == null ? "" : documentoInicial.trim());
                     documento.setPromptText("Documento de identidad");
                     TextField foto = new TextField();
-                    foto.setPromptText("URL de foto (opcional)");
+                    foto.setPromptText("URL o referencia de foto (opcional)");
                     TextField placa = new TextField();
                     placa.setPromptText("Placa de vehículo (opcional)");
 
+                    Label estadoDoc = new Label("Ingresa el documento para comprobar si el visitante ya está registrado.");
+                    estadoDoc.getStyleClass().add("form-hint");
+                    estadoDoc.setWrapText(true);
+                    Button btnComprobar = new Button("Comprobar");
+                    btnComprobar.getStyleClass().add("quick-action-button");
+                    btnComprobar.setDisable(!permisos.contains("consultar_persona"));
+                    btnComprobar.setOnAction(e -> comprobarDocumentoEnFormulario(documento.getText(), encontrado -> {
+                        if (encontrado == null) {
+                            estadoDoc.setText("Documento nuevo: completa el nombre para registrar al invitado.");
+                        } else if (encontrado.tipoPersona() != Persona.TipoPersona.INVITADO) {
+                            estadoDoc.setText("⚠ Pertenece a un trabajador (" + encontrado.nombre() + "). Usa pase temporal.");
+                        } else {
+                            nombre.setText(encontrado.nombre());
+                            foto.setText(encontrado.urlFoto() == null ? "" : encontrado.urlFoto());
+                            estadoDoc.setText("✓ Invitado existente: " + encontrado.nombre() + " (se reutilizará su ficha).");
+                        }
+                    }));
+                    HBox filaDoc = new HBox(8, documento, btnComprobar);
+                    HBox.setHgrow(documento, Priority.ALWAYS);
+
+                    StepperSica stepper = new StepperSica(List.of(
+                            new StepperSica.DefinicionPaso("Identificar", "Define el funcionario anfitrión y el visitante"),
+                            new StepperSica.DefinicionPaso("Datos", "Completa nombre, documento y vehículo opcional"),
+                            new StepperSica.DefinicionPaso("Solicitud", "Envía la solicitud en estado Pendiente de Aprobación"),
+                            new StepperSica.DefinicionPaso("Autorización", "El anfitrión aprueba o rechaza desde su bandeja"),
+                            new StepperSica.DefinicionPaso("Entrada", "Registra el ingreso en Portería al aprobarse")),
+                            0, configuracionVisual.animacionesSuaves());
+                    Runnable actualizarPaso = () -> {
+                        boolean tieneAnfitrion = selAnfitrion.valorSeleccionado() != null;
+                        boolean tieneDatos = !documento.getText().isBlank() && (!nombre.getText().isBlank()
+                                || estadoDoc.getText().startsWith("✓"));
+                        if (tieneAnfitrion && tieneDatos) {
+                            stepper.irAPaso(2);
+                        } else if (tieneAnfitrion || !nombre.getText().isBlank() || !documento.getText().isBlank()) {
+                            stepper.irAPaso(1);
+                        } else {
+                            stepper.irAPaso(0);
+                        }
+                    };
+                    selAnfitrion.combo().valueProperty().addListener((o, a, v) -> actualizarPaso.run());
+                    nombre.textProperty().addListener((o, a, v) -> actualizarPaso.run());
+                    documento.textProperty().addListener((o, a, v) -> actualizarPaso.run());
+                    if (!documento.getText().isBlank() && permisos.contains("consultar_persona")) {
+                        btnComprobar.fire();
+                    }
+
                     new FormularioDialogo<Visita>(
                             stage, configuracionVisual, "Invitado no anunciado",
-                            "Se enviará una solicitud pendiente al funcionario anfitrión", "Enviar solicitud")
+                            "Flujo guiado · se enviará una solicitud pendiente al funcionario anfitrión", "Enviar solicitud")
+                            .agregarEncabezado(stepper)
                             .agregarCampo("Funcionario anfitrión", true, selAnfitrion)
-                            .agregarCampo("Nombre del invitado", true, nombre)
-                            .agregarCampo("Documento", true, documento)
+                            .agregarCampo("Documento", true, new VBox(4, filaDoc, estadoDoc))
+                            .agregarCampo("Nombre (si es nuevo)", false, nombre)
                             .agregarCampo("Placa de vehículo", false, placa)
-                            .agregarCampo("URL de foto", false, foto)
+                            .agregarCampo("Referencia de foto", false, foto)
                             .mostrarYEjecutar(
                                     () -> {
                                         if (selAnfitrion.valorSeleccionado() == null) {
                                             return ResultadoValidacion.error(
                                                     "Selecciona el funcionario anfitrión.", selAnfitrion.combo());
-                                        }
-                                        if (nombre.getText().isBlank()) {
-                                            return ResultadoValidacion.error(
-                                                    "El nombre del invitado es obligatorio.", nombre);
                                         }
                                         if (documento.getText().isBlank()) {
                                             return ResultadoValidacion.error(
@@ -1136,9 +2169,9 @@ final class DashboardView extends BorderPane {
                                         return ResultadoValidacion.ok();
                                     },
                                     () -> {
-                                        Persona invitado = servicios.personas().crear(
-                                                actor,
-                                                nuevaPersona(
+                                        Persona invitado = servicios.personas().resolverInvitadoParaVisita(
+                                                actor, documento.getText(),
+                                                () -> nuevaPersona(
                                                         nombre.getText().trim(),
                                                         documento.getText().trim(),
                                                         null,
@@ -1149,12 +2182,20 @@ final class DashboardView extends BorderPane {
                                                 opcional(placa.getText()));
                                     },
                                     solicitud -> {
+                                        publicarEventoConfirmado(
+                                                EventoOperativoBus.TipoEvento.SOLICITUD_CREADA,
+                                                solicitud.id(),
+                                                "Solicitud de invitado no anunciado #" + solicitud.id());
                                         notificador.vigilarSolicitud(solicitud.id());
-                                        mostrarObjeto("Solicitud enviada", solicitud);
                                         solicitudMostrada = solicitud.id();
                                         mostrarNotificacionInformativa(
                                                 "Solicitud #" + solicitud.id() + " enviada a "
                                                         + nombreUsuarioVisita(solicitud.funcionarioAnfitrion()) + ".");
+                                        if (alCompletarPersonalizado != null) {
+                                            alCompletarPersonalizado.accept(solicitud);
+                                        } else {
+                                            mostrarObjeto("Solicitud enviada", solicitud);
+                                        }
                                     },
                                     this::actualizarActividad);
                 });
@@ -1218,6 +2259,10 @@ final class DashboardView extends BorderPane {
                                 return servicios.incidentes().registrar(actor, visitaId, descripcion.getText().trim());
                             },
                             incidente -> {
+                                publicarEventoConfirmado(
+                                        EventoOperativoBus.TipoEvento.INCIDENTE_REGISTRADO,
+                                        incidente.id(),
+                                        "Incidente #" + incidente.id() + " registrado");
                                 mostrarObjeto("Incidente registrado", incidente);
                                 mostrarNotificacionInformativa("Incidente #" + incidente.id() + " registrado.");
                             },
@@ -1563,6 +2608,11 @@ final class DashboardView extends BorderPane {
     }
 
     private void crearPersonaAsync() {
+        crearPersonaAsync(null, null, null);
+    }
+
+    private void crearPersonaAsync(
+            Empresa contextoEmpresa, String documentoInicial, Persona.TipoPersona tipoInicial) {
         Supplier<List<Empresa>> cargarEmpresas = () -> permisos.contains("consultar_empresa")
                 ? servicios.empresas().buscarTodas(actor) : List.of();
         cargarDatosParaDialogo("Preparando formulario de persona…", cargarEmpresas, empresas -> {
@@ -1570,29 +2620,85 @@ final class DashboardView extends BorderPane {
             tipoCombo.getItems().addAll("Trabajador", "Invitado");
             tipoCombo.setPromptText("Selecciona el tipo de persona");
             tipoCombo.setMaxWidth(Double.MAX_VALUE);
+            if (tipoInicial == Persona.TipoPersona.TRABAJADOR || contextoEmpresa != null) {
+                tipoCombo.setValue("Trabajador");
+            } else if (tipoInicial == Persona.TipoPersona.INVITADO) {
+                tipoCombo.setValue("Invitado");
+            }
 
             SelectorBuscable<Empresa> selEmpresa = !empresas.isEmpty()
                     ? new SelectorBuscable<>(
                             empresas, e -> e.nombre() + " (#" + e.id() + ")",
                             "Buscar empresa…", "Selecciona una empresa (obligatoria para trabajadores)")
                     : null;
-            TextField idEmpresaCampo = new TextField();
+            if (selEmpresa != null && contextoEmpresa != null) {
+                empresas.stream()
+                        .filter(e -> Objects.equals(e.id(), contextoEmpresa.id()))
+                        .findFirst().ifPresent(selEmpresa::seleccionar);
+            }
+            TextField idEmpresaCampo = new TextField(
+                    contextoEmpresa == null || contextoEmpresa.id() == null ? "" : contextoEmpresa.id().toString());
             idEmpresaCampo.setPromptText("ID numérico de empresa (obligatorio si es trabajador)");
 
+            TextField documento = new TextField(documentoInicial == null ? "" : documentoInicial.trim());
+            documento.setPromptText("Documento de identidad único");
             TextField nombre = new TextField();
             nombre.setPromptText("Nombre completo");
-            TextField documento = new TextField();
-            documento.setPromptText("Documento de identidad único");
             TextField foto = new TextField();
-            foto.setPromptText("URL de foto (opcional)");
+            foto.setPromptText("URL o referencia de foto (opcional)");
+
+            Label avisoExistente = new Label("Comprueba el documento para evitar duplicados o reutilizar un registro existente.");
+            avisoExistente.getStyleClass().add("form-hint");
+            avisoExistente.setWrapText(true);
+            Button btnAbrirExp = new Button("Abrir expediente");
+            btnAbrirExp.getStyleClass().add("quick-action-button");
+            btnAbrirExp.setVisible(false);
+            btnAbrirExp.managedProperty().bind(btnAbrirExp.visibleProperty());
+            Button btnComprobar = new Button("Comprobar documento");
+            btnComprobar.getStyleClass().add("quick-action-button");
+            btnComprobar.setDisable(!permisos.contains("consultar_persona"));
+            btnComprobar.setOnAction(e -> comprobarDocumentoEnFormulario(documento.getText(), existente -> {
+                if (existente == null) {
+                    avisoExistente.setText("Documento disponible. Completa los campos para registrar la persona.");
+                    btnAbrirExp.setVisible(false);
+                    nombre.requestFocus();
+                } else {
+                    avisoExistente.setText("✓ Persona ya registrada: " + existente.nombre()
+                            + " (" + tipoPersona(existente) + " · " + nombreEmpresa(existente.empresa()) + ").");
+                    btnAbrirExp.setVisible(permisos.contains("consultar_visita"));
+                    btnAbrirExp.setOnAction(ev -> {
+                        if (btnAbrirExp.getScene() != null && btnAbrirExp.getScene().getWindow() != null) {
+                            btnAbrirExp.getScene().getWindow().hide();
+                        }
+                        mostrarHistorialPersonaAsync(existente);
+                    });
+                }
+            }));
+            HBox filaDoc = new HBox(8, documento, btnComprobar, btnAbrirExp);
+            HBox.setHgrow(documento, Priority.ALWAYS);
+
+            // Agrupa empresa solo cuando es relevante según tipo
+            Node campoEmp = selEmpresa != null ? selEmpresa : idEmpresaCampo;
+            Runnable actualizarEmpresa = () -> {
+                boolean esTrab = "Trabajador".equals(tipoCombo.getValue());
+                campoEmp.setDisable("Invitado".equals(tipoCombo.getValue()));
+                if (!esTrab && selEmpresa != null && contextoEmpresa == null) {
+                    selEmpresa.seleccionar(null);
+                }
+            };
+            tipoCombo.valueProperty().addListener((o, a, v) -> actualizarEmpresa.run());
+            actualizarEmpresa.run();
 
             FormularioDialogo<Persona> form = new FormularioDialogo<Persona>(
                     stage, configuracionVisual, "Registrar persona",
-                    "Los trabajadores requieren una empresa asociada", "Registrar persona")
+                    contextoEmpresa != null
+                            ? "Contexto empresarial: " + contextoEmpresa.nombre()
+                            : "Comprueba el documento primero · los trabajadores requieren empresa asociada",
+                    "Registrar persona")
+                    .agregarCampo("Documento", true, new VBox(4, filaDoc, avisoExistente))
                     .agregarCampo("Tipo de persona", true, tipoCombo)
-                    .agregarCampo("Empresa", false, selEmpresa != null ? selEmpresa : idEmpresaCampo)
+                    .agregarCampo("Empresa", false, campoEmp)
                     .agregarCampo("Nombre", true, nombre)
-                    .agregarCampo("Documento", true, documento)
                     .agregarCampo("URL de foto", false, foto);
 
             form.mostrarYEjecutar(
@@ -1914,13 +3020,16 @@ final class DashboardView extends BorderPane {
                 this::detallePersona,
                 Persona::id,
                 List.of(
-                        ComponentesSica.columnaNumerica("ID", 54, p -> p.id().toString()),
-                        ComponentesSica.columna("Nombre", 160, Persona::nombre),
-                        ComponentesSica.columna("Documento", 120, Persona::documentoIdentidad),
-                        ComponentesSica.columna("Empresa", 145, p -> nombreEmpresa(p.empresa())),
-                        ComponentesSica.columna("Tipo", 95, this::tipoPersona),
+                        ComponentesSica.columnaNumerica("ID", 52, p -> p.id().toString()),
+                        ComponentesSica.columnaConFoto(
+                                "Persona", 220,
+                                AvataresSica::crearMiniaturaTabla,
+                                Persona::nombre,
+                                p -> p.documentoIdentidad() + " · " + tipoPersona(p)),
+                        ComponentesSica.columna("Documento", 118, Persona::documentoIdentidad),
+                        ComponentesSica.columna("Empresa", 160, p -> nombreEmpresa(p.empresa())),
                         ComponentesSica.columnaEstado(
-                                "Acceso", 145, this::estadoAcceso,
+                                "Acceso", 155, this::estadoAcceso,
                                 p -> p.estadoAcceso() == Persona.EstadoAcceso.ACTIVO
                                         ? "status-success" : "status-danger",
                                 p -> p.estadoAcceso() == Persona.EstadoAcceso.ACTIVO
@@ -1928,7 +3037,6 @@ final class DashboardView extends BorderPane {
                                         : "Ingreso prohibido por seguridad.")),
                 "persona",
                 "personas");
-
         ComboBox<String> filtroTipo = new ComboBox<>();
         filtroTipo.getItems().addAll("Todos los tipos", "Trabajador", "Invitado");
         filtroTipo.setValue("Todos los tipos");
@@ -1938,6 +3046,34 @@ final class DashboardView extends BorderPane {
         filtroAcceso.getItems().addAll("Todos los accesos", "Activo", "Ingreso prohibido");
         filtroAcceso.setValue("Todos los accesos");
         filtroAcceso.setAccessibleText("Filtrar personas por estado de acceso");
+
+        Runnable abrirExpedienteGuardandoFiltro = () -> {
+            Persona sel = tabla.tabla().getSelectionModel().getSelectedItem();
+            if (sel != null && permisos.contains("consultar_visita")) {
+                ultimoFiltroPersonas = new FiltroPersonasEstado(
+                        tabla.campoBusqueda().getText(),
+                        filtroTipo.getValue(),
+                        filtroAcceso.getValue(),
+                        tabla.claveSeleccionada(),
+                        tabla.paginaActual());
+                mostrarHistorialPersonaAsync(sel);
+            }
+        };
+        tabla.configurarDetalleVisual(p -> FichasDetalleSica.fichaPersona(
+                p,
+                permisos.contains("consultar_visita") ? () -> {
+                    ultimoFiltroPersonas = new FiltroPersonasEstado(
+                            tabla.campoBusqueda().getText(),
+                            filtroTipo.getValue(),
+                            filtroAcceso.getValue(),
+                            p.id(),
+                            tabla.paginaActual());
+                    mostrarHistorialPersonaAsync(p);
+                } : null,
+                () -> PlantillasCredencialesView.mostrarVistaImpresionCarne(stage, configuracionVisual, p)));
+        if (permisos.contains("consultar_visita")) {
+            tabla.configurarDobleClic(sel -> abrirExpedienteGuardandoFiltro.run());
+        }
 
         Runnable actualizarFiltro = () -> tabla.establecerFiltroExtra(p ->
                 ("Todos los tipos".equals(filtroTipo.getValue()) || tipoPersona(p).equals(filtroTipo.getValue()))
@@ -1961,10 +3097,17 @@ final class DashboardView extends BorderPane {
         tabla.agregarFiltroControl(limpiar);
         tabla.agregarFiltroControl(actualizar);
 
-        if (ultimoFiltroPersonas != null) {
+        if (filtroEmpresaPendiente != null && !filtroEmpresaPendiente.isBlank()) {
+            tabla.campoBusqueda().setText(filtroEmpresaPendiente);
+            filtroEmpresaPendiente = null;
+        } else if (ultimoFiltroPersonas != null) {
             tabla.campoBusqueda().setText(ultimoFiltroPersonas.texto());
-            filtroTipo.setValue(ultimoFiltroPersonas.tipo());
-            filtroAcceso.setValue(ultimoFiltroPersonas.acceso());
+            if (ultimoFiltroPersonas.tipo() != null) {
+                filtroTipo.setValue(ultimoFiltroPersonas.tipo());
+            }
+            if (ultimoFiltroPersonas.acceso() != null) {
+                filtroAcceso.setValue(ultimoFiltroPersonas.acceso());
+            }
             tabla.irAPagina(ultimoFiltroPersonas.pagina());
             tabla.seleccionarPorClave(ultimoFiltroPersonas.claveSeleccion());
             ultimoFiltroPersonas = null;
@@ -1973,8 +3116,14 @@ final class DashboardView extends BorderPane {
             tabla.resaltarClave(resaltarId, configuracionVisual.animacionesSuaves());
         }
 
+        if (opcionesMenu.containsKey(23)) {
+            Button crear = new Button("+ Registrar persona");
+            crear.getStyleClass().add("btn-primary-cta");
+            crear.setOnAction(e -> crearPersonaAsync());
+            tabla.agregarAccionContextual(crear);
+        }
         if (permisos.contains("consultar_visita")) {
-            Button historial = crearBotonSecundario("Ver historial", () -> {
+            Button historial = crearBotonSecundario("Abrir expediente", () -> {
                 Persona sel = tabla.tabla().getSelectionModel().getSelectedItem();
                 if (sel != null) {
                     ultimoFiltroPersonas = new FiltroPersonasEstado(
@@ -1989,109 +3138,156 @@ final class DashboardView extends BorderPane {
             historial.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
             tabla.agregarAccionContextual(historial);
         }
-        Button carne = crearBotonSecundario("Ver carné digital", () -> {
+        MenuButton masAcciones = new MenuButton("Más acciones");
+        masAcciones.getStyleClass().add("btn-more-menu");
+        masAcciones.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+
+        MenuItem itemCarne = new MenuItem("Ver carné digital");
+        itemCarne.setOnAction(e -> {
             Persona sel = tabla.tabla().getSelectionModel().getSelectedItem();
             if (sel != null) {
                 CentroIdentificacionView.mostrarCarneDigital(stage, configuracionVisual, sel);
             }
         });
-        carne.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
-        tabla.agregarAccionContextual(carne);
-        if (opcionesMenu.containsKey(23)) {
-            tabla.agregarAccionContextual(crearBotonSecundario("+ Registrar persona", this::crearPersonaAsync));
-        }
+        masAcciones.getItems().add(itemCarne);
         if (opcionesMenu.containsKey(24)) {
-            Button editar = crearBotonSecundario("Actualizar selección", () -> {
+            MenuItem itemEditar = new MenuItem("Actualizar persona seleccionada");
+            itemEditar.setOnAction(e -> {
                 Persona sel = tabla.tabla().getSelectionModel().getSelectedItem();
                 if (sel != null) {
                     actualizarPersonaAsync(sel);
                 }
             });
-            editar.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
-            tabla.agregarAccionContextual(editar);
+            masAcciones.getItems().add(itemEditar);
         }
         if (opcionesMenu.containsKey(26)) {
-            Button estado = crearBotonSecundario("Cambiar acceso", () -> {
+            MenuItem itemEstado = new MenuItem("Cambiar estado de acceso");
+            itemEstado.setOnAction(e -> {
                 Persona sel = tabla.tabla().getSelectionModel().getSelectedItem();
                 if (sel != null) {
                     cambiarEstadoAccesoAsync(sel);
                 }
             });
-            estado.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
-            tabla.agregarAccionContextual(estado);
+            masAcciones.getItems().add(itemEstado);
         }
         if (opcionesMenu.containsKey(9)) {
-            Button pase = crearBotonSecundario("Pase temporal", () -> {
+            MenuItem itemPase = new MenuItem("Solicitar pase temporal por olvido");
+            itemPase.disableProperty().bind(Bindings.createBooleanBinding(() -> {
+                Persona p = tabla.tabla().getSelectionModel().getSelectedItem();
+                return p == null || p.tipoPersona() != Persona.TipoPersona.TRABAJADOR
+                        || p.estadoAcceso() != Persona.EstadoAcceso.ACTIVO;
+            }, tabla.tabla().getSelectionModel().selectedItemProperty()));
+            itemPase.setOnAction(e -> {
                 Persona sel = tabla.tabla().getSelectionModel().getSelectedItem();
                 if (sel != null) {
                     registrarPaseTemporalAsync(sel);
                 }
             });
-            pase.disableProperty().bind(Bindings.createBooleanBinding(() -> {
-                Persona p = tabla.tabla().getSelectionModel().getSelectedItem();
-                return p == null || p.tipoPersona() != Persona.TipoPersona.TRABAJADOR
-                        || p.estadoAcceso() != Persona.EstadoAcceso.ACTIVO;
-            }, tabla.tabla().getSelectionModel().selectedItemProperty()));
-            tabla.agregarAccionContextual(pase);
+            masAcciones.getItems().add(itemPase);
         }
         if (opcionesMenu.containsKey(25)) {
-            Button eliminar = crearBotonSecundario("Eliminar", () -> {
+            MenuItem itemEliminar = new MenuItem("Eliminar persona…");
+            itemEliminar.setOnAction(e -> {
                 Persona sel = tabla.tabla().getSelectionModel().getSelectedItem();
                 if (sel != null) {
                     eliminarPersonaAsync(sel);
                 }
             });
-            eliminar.getStyleClass().add("action-reject");
-            eliminar.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
-            tabla.agregarAccionContextual(eliminar);
+            masAcciones.getItems().addAll(new SeparatorMenuItem(), itemEliminar);
         }
+        tabla.agregarAccionContextual(masAcciones);
 
         contenido.getChildren().setAll(tabla);
+        AnimacionesSica.aparecerVista(tabla, configuracionVisual.animacionesSuaves());
     }
 
     private void mostrarHistorialPersonaAsync(Persona persona) {
         mostrarEntornoOperativo(Modulo.ACCESO);
-        tituloVista.setText("Historial de " + persona.nombre());
-        subtituloVista.setText("Consulta detallada de visitas, presencia actual e incidentes autorizados.");
+        tituloVista.setText("Expediente digital · " + persona.nombre());
+        subtituloVista.setText("Perfil, credenciales, línea de tiempo, visitas, evidencias e incidentes autorizados.");
         registrarVistaNavegable("Inicio  ›  Control de acceso  ›  Personas  ›  " + persona.nombre(),
                 () -> mostrarHistorialPersonaAsync(persona));
 
-        record DatosHistorial(List<Visita> visitas, List<Incidente> incidentes) {}
-        cargarVistaAsincrona("Cargando historial de " + persona.nombre() + "…",
-                () -> {
-                    List<Visita> visitas = servicios.visitas().buscarPorPersona(actor, persona.id()).stream()
-                            .sorted(Comparator.comparing(Visita::fechaVisitaProgramada).reversed()).toList();
-                    List<Incidente> incidentes = permisos.contains("consultar_incidente")
-                            ? servicios.incidentes().buscarTodos(actor).stream()
-                                    .filter(i -> i.visita().persona().id().equals(persona.id()))
-                                    .sorted(Comparator.comparing(Incidente::fecha).reversed()).toList()
-                            : List.of();
-                    return new DatosHistorial(visitas, incidentes);
-                },
-                datos -> {
-                    boolean dentro = datos.visitas().stream()
-                            .anyMatch(v -> v.estado() == Visita.EstadoVisita.DENTRO);
-                    Label resumen = new Label(detallePersona(persona)
-                            + "\nPresencia actual: " + (dentro ? "Dentro del complejo" : "Fuera del complejo"));
-                    resumen.getStyleClass().add("person-history-summary");
-                    resumen.setWrapText(true);
-                    resumen.setMaxWidth(Double.MAX_VALUE);
-                    resumen.setMinHeight(Region.USE_PREF_SIZE);
+        cargarVistaAsincrona("Cargando expediente digital de " + persona.nombre() + "…",
+                () -> expedienteService.consultarPersona(actor, persona.id()),
+                expediente -> {
+                    ExpedienteDigitalView.AccionesExpediente accionesExp = new ExpedienteDigitalView.AccionesExpediente() {
+                        @Override
+                        public void registrarEntrada(Persona p, Visita visitaAprobada) {
+                            if (visitaAprobada == null || !confirmar(
+                                    "¿Registrar la entrada de " + p.nombre() + " (Visita #" + visitaAprobada.id() + ")?")) {
+                                return;
+                            }
+                            cargarDatosParaDialogo("Registrando entrada…",
+                                    () -> servicios.visitas().registrarEntrada(actor, visitaAprobada.id()),
+                                    ingresada -> {
+                                        publicarEventoConfirmado(
+                                                EventoOperativoBus.TipoEvento.ENTRADA_REGISTRADA,
+                                                ingresada.id(),
+                                                "Entrada registrada para " + p.nombre());
+                                        mostrarNotificacionInformativa("Entrada registrada para " + p.nombre() + ".");
+                                        mostrarHistorialPersonaAsync(p);
+                                    });
+                        }
 
-                    TabPane secciones = new TabPane(
-                            new Tab("Visitas (" + datos.visitas().size() + ")",
-                                    crearTablaVisitas(datos.visitas(), null, TODAS_VISITAS, null)));
-                    if (permisos.contains("consultar_incidente")) {
-                        secciones.getTabs().add(new Tab(
-                                "Incidentes (" + datos.incidentes().size() + ")",
-                                crearTablaIncidentes(datos.incidentes(), false, null)));
-                    }
-                    secciones.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-                    secciones.getStyleClass().add("report-tabs");
-                    VBox.setVgrow(secciones, Priority.ALWAYS);
+                        @Override
+                        public void registrarSalida(Visita visitaDentro) {
+                            if (visitaDentro == null || !confirmar(
+                                    "¿Registrar la salida de " + visitaDentro.persona().nombre()
+                                            + " (Visita #" + visitaDentro.id() + ")?")) {
+                                return;
+                            }
+                            cargarDatosParaDialogo("Registrando salida…",
+                                    () -> servicios.visitas().registrarSalida(actor, visitaDentro.id()),
+                                    salida -> {
+                                        publicarEventoConfirmado(
+                                                EventoOperativoBus.TipoEvento.SALIDA_REGISTRADA,
+                                                salida.id(),
+                                                "Salida registrada para " + salida.persona().nombre());
+                                        mostrarNotificacionInformativa("Salida registrada para " + salida.persona().nombre() + ".");
+                                        mostrarHistorialPersonaAsync(salida.persona());
+                                    });
+                        }
 
-                    VBox panel = new VBox(10, resumen, secciones);
-                    contenido.getChildren().setAll(panel);
+                        @Override
+                        public void prerregistrarVisita(Persona invitado) {
+                            preRegistrarInvitadoAsync(invitado);
+                        }
+
+                        @Override
+                        public void solicitarPaseTemporal(Persona trabajador) {
+                            registrarPaseTemporalAsync(trabajador);
+                        }
+
+                        @Override
+                        public void abrirEnPorteria(Persona p) {
+                            mostrarPorteriaInteligenteAsync(p.documentoIdentidad());
+                        }
+
+                        @Override
+                        public void abrirEmpresa(Empresa emp) {
+                            if (emp != null && emp.id() != null) {
+                                cargarEmpresasAsync(emp.id());
+                            }
+                        }
+
+                        @Override
+                        public void cambiarEstadoAcceso(Persona p) {
+                            cambiarEstadoAccesoAsync(p);
+                        }
+                    };
+                    VBox vistaExpediente = ExpedienteDigitalView.construirExpediente(
+                            stage,
+                            actor,
+                            expediente,
+                            expedienteService,
+                            servicios.credencialesQr(),
+                            () -> configuracionVisual,
+                            permisos,
+                            accionesExp);
+                    VBox.setVgrow(vistaExpediente, Priority.ALWAYS);
+                    contenido.getChildren().setAll(vistaExpediente);
+                    AnimacionesSica.aparecerVista(vistaExpediente, configuracionVisual.animacionesSuaves());
                 },
                 () -> mostrarHistorialPersonaAsync(persona));
     }
@@ -2130,19 +3326,20 @@ final class DashboardView extends BorderPane {
                 Visita::id,
                 List.of(
                         ComponentesSica.columnaNumerica("ID", 52, v -> v.id().toString()),
-                        ComponentesSica.columna("Persona", 145, v -> v.persona().nombre()),
-                        ComponentesSica.columna("Documento", 115, v -> v.persona().documentoIdentidad()),
-                        ComponentesSica.columna("Fecha programada", 130, v -> formatearFechaVisita(v.fechaVisitaProgramada())),
-                        ComponentesSica.columna("Entrada", 125, v -> formatearFechaVisita(v.fechaEntrada())),
+                        ComponentesSica.columnaConFoto(
+                                "Persona", 215,
+                                v -> AvataresSica.crearMiniaturaTabla(v.persona()),
+                                v -> v.persona().nombre(),
+                                v -> v.persona().documentoIdentidad() + " · " + nombreEmpresa(v.persona().empresa())),
+                        ComponentesSica.columna("Fecha programada", 128, v -> formatearFechaVisita(v.fechaVisitaProgramada())),
+                        ComponentesSica.columna("Entrada", 122, v -> formatearFechaVisita(v.fechaEntrada())),
                         ComponentesSica.columnaEstado(
-                                "Estado", 215,
+                                "Estado", 210,
                                 v -> v.estado().nombreEnCatalogo(),
                                 v -> estiloEstado(v.estado()),
                                 v -> descripcionEstado(v.estado()))),
                 "visita",
                 "visitas");
-
-        tabla.campoBusqueda().setPromptText("Nombre, doc., empresa o placa…");
         DatePicker desde = filtroFecha("Desde", "Fecha programada desde");
         DatePicker hasta = filtroFecha("Hasta", "Fecha programada hasta");
         ComboBox<String> estado = new ComboBox<>();
@@ -2152,6 +3349,37 @@ final class DashboardView extends BorderPane {
         for (Visita.EstadoVisita opcion : Visita.EstadoVisita.values()) {
             estado.getItems().add(opcion.nombreEnCatalogo());
         }
+
+        Runnable guardarFiltroVisitas = () -> ultimoFiltroVisitas = new FiltroVisitasEstado(
+                tabla.campoBusqueda().getText(),
+                estado.getValue(),
+                desde.getValue(),
+                hasta.getValue(),
+                tabla.claveSeleccionada(),
+                tabla.paginaActual());
+        tabla.configurarDetalleVisual(v -> FichasDetalleSica.fichaVisita(
+                v,
+                servicios.credencialesQr(),
+                permisos.contains("consultar_persona") && permisos.contains("consultar_visita")
+                        ? () -> {
+                            guardarFiltroVisitas.run();
+                            mostrarHistorialPersonaAsync(v.persona());
+                        } : null,
+                () -> CentroIdentificacionView.mostrarCredencialQrVisita(
+                        stage, configuracionVisual, v, servicios.credencialesQr())));
+        if (Integer.valueOf(4).equals(opcionRecarga)) {
+            tabla.configurarDobleClic(v -> {
+                guardarFiltroVisitas.run();
+                abrirSolicitudDirectaAsync(v.id(), () -> tabla.origen().remove(v));
+            });
+        } else if (permisos.contains("consultar_persona") && permisos.contains("consultar_visita")) {
+            tabla.configurarDobleClic(v -> {
+                guardarFiltroVisitas.run();
+                mostrarHistorialPersonaAsync(v.persona());
+            });
+        }
+
+        tabla.campoBusqueda().setPromptText("Nombre, doc., empresa o placa…");
 
         Runnable aplicar = () -> {
             LocalDate hoy = LocalDate.now();
@@ -2166,7 +3394,18 @@ final class DashboardView extends BorderPane {
         estado.valueProperty().addListener((obs, a, b) -> aplicar.run());
         desde.valueProperty().addListener((obs, a, b) -> aplicar.run());
         hasta.valueProperty().addListener((obs, a, b) -> aplicar.run());
-        estado.setValue(filtroInicial == null ? TODAS_VISITAS : filtroInicial);
+        if (ultimoFiltroVisitas != null && !Integer.valueOf(4).equals(opcionRecarga)) {
+            tabla.campoBusqueda().setText(ultimoFiltroVisitas.texto());
+            estado.setValue(ultimoFiltroVisitas.estado() != null ? ultimoFiltroVisitas.estado()
+                    : (filtroInicial == null ? TODAS_VISITAS : filtroInicial));
+            desde.setValue(ultimoFiltroVisitas.desde());
+            hasta.setValue(ultimoFiltroVisitas.hasta());
+            tabla.irAPagina(ultimoFiltroVisitas.pagina());
+            tabla.seleccionarPorClave(ultimoFiltroVisitas.claveSeleccion());
+            ultimoFiltroVisitas = null;
+        } else {
+            estado.setValue(filtroInicial == null ? TODAS_VISITAS : filtroInicial);
+        }
 
         tabla.configurarPlaceholder(() -> {
             if (desde.getValue() != null && hasta.getValue() != null && hasta.getValue().isBefore(desde.getValue())) {
@@ -2203,6 +3442,16 @@ final class DashboardView extends BorderPane {
         }
 
         if (Integer.valueOf(4).equals(opcionRecarga)) {
+            Button revisar = new Button("Revisar y decidir");
+            revisar.getStyleClass().add("btn-primary-cta");
+            revisar.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+            revisar.setOnAction(e -> {
+                Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
+                if (v != null) {
+                    abrirSolicitudDirectaAsync(v.id(), () -> tabla.origen().remove(v));
+                }
+            });
+            tabla.agregarAccionContextual(revisar);
             if (opcionesMenu.containsKey(5)) {
                 Button aprobar = crearBotonSecundario("Aprobar selección", () -> {
                     Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
@@ -2227,13 +3476,14 @@ final class DashboardView extends BorderPane {
             }
         } else {
             if (opcionesMenu.containsKey(7)) {
-                Button entrada = crearBotonSecundario("Verificar y registrar entrada", () -> {
+                Button entrada = new Button("Verificar y registrar entrada");
+                entrada.getStyleClass().add("btn-primary-cta");
+                entrada.setOnAction(e -> {
                     Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
                     if (v != null) {
                         verificarEntradaAsync(v.persona().documentoIdentidad());
                     }
                 });
-                entrada.getStyleClass().add("action-entry");
                 entrada.disableProperty().bind(Bindings.createBooleanBinding(() -> {
                     Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
                     return v == null || v.estado() != Visita.EstadoVisita.APROBADO;
@@ -2247,37 +3497,50 @@ final class DashboardView extends BorderPane {
                         registrarSalidaAsync(v);
                     }
                 });
-                salida.getStyleClass().add("action-exit");
                 salida.disableProperty().bind(Bindings.createBooleanBinding(() -> {
                     Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
                     return v == null || v.estado() != Visita.EstadoVisita.DENTRO;
                 }, tabla.tabla().getSelectionModel().selectedItemProperty()));
                 tabla.agregarAccionContextual(salida);
             }
-            if (opcionesMenu.containsKey(11)) {
-                Button incidente = crearBotonSecundario("Reportar incidente", () -> {
-                    Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
-                    if (v != null) {
-                        registrarIncidenteAsync(v);
-                    }
-                });
-                incidente.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
-                tabla.agregarAccionContextual(incidente);
-            }
+            MenuButton masVisitas = new MenuButton("Más acciones");
+            masVisitas.getStyleClass().add("btn-more-menu");
             if (opcionesMenu.containsKey(2)) {
-                Button verQr = crearBotonSecundario("Ver credencial QR", () -> {
+                MenuItem itemQr = new MenuItem("Ver credencial QR de la visita");
+                itemQr.disableProperty().bind(Bindings.createBooleanBinding(() -> {
+                    Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
+                    return v == null || v.estado() != Visita.EstadoVisita.APROBADO;
+                }, tabla.tabla().getSelectionModel().selectedItemProperty()));
+                itemQr.setOnAction(e -> {
                     Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
                     if (v != null) {
                         CentroIdentificacionView.mostrarCredencialQrVisita(
                                 stage, configuracionVisual, v, servicios.credencialesQr());
                     }
                 });
-                verQr.disableProperty().bind(Bindings.createBooleanBinding(() -> {
+                masVisitas.getItems().add(itemQr);
+            }
+            if (opcionesMenu.containsKey(11)) {
+                MenuItem itemInc = new MenuItem("Reportar incidente sobre esta visita");
+                itemInc.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+                itemInc.setOnAction(e -> {
                     Visita v = tabla.tabla().getSelectionModel().getSelectedItem();
-                    return v == null || v.estado() != Visita.EstadoVisita.APROBADO;
-                }, tabla.tabla().getSelectionModel().selectedItemProperty()));
-                tabla.agregarAccionContextual(verQr);
-                tabla.agregarAccionContextual(crearAccesoOcupacion("Ocupación registrada"));
+                    if (v != null) {
+                        registrarIncidenteAsync(v);
+                    }
+                });
+                masVisitas.getItems().add(itemInc);
+            }
+            if (opcionesMenu.containsKey(2)) {
+                masVisitas.getItems().add(new SeparatorMenuItem());
+                masVisitas.getItems().add(crearItemNav("Ocupación registrada", this::mostrarOcupacionAsync));
+                masVisitas.getItems().add(crearItemNav("Calendario de visitas", this::mostrarCalendarioVisitasAsync));
+            }
+            if (permisos.contains("generar_reporte")) {
+                masVisitas.getItems().add(crearItemNav("Exportar ocupación (CSV)…", this::mostrarExportacionCsvOcupacion));
+            }
+            if (!masVisitas.getItems().isEmpty()) {
+                tabla.agregarAccionContextual(masVisitas);
             }
         }
 
@@ -2307,20 +3570,43 @@ final class DashboardView extends BorderPane {
                 Incidente::id,
                 List.of(
                         ComponentesSica.columnaNumerica("ID", 52, i -> i.id().toString()),
-                        ComponentesSica.columna("Persona", 145, i -> i.visita().persona().nombre()),
-                        ComponentesSica.columna("Fecha", 135, i -> formatearFechaVisita(i.fecha())),
+                        ComponentesSica.columnaConFoto(
+                                "Persona", 205,
+                                i -> AvataresSica.crearMiniaturaTabla(i.visita().persona()),
+                                i -> i.visita().persona().nombre(),
+                                i -> "Visita #" + i.visita().id() + " · " + i.visita().persona().documentoIdentidad()),
+                        ComponentesSica.columna("Fecha", 128, i -> formatearFechaVisita(i.fecha())),
                         ComponentesSica.columna("Reportado por", 135, i -> nombreUsuarioVisita(i.reportadoPor())),
                         ComponentesSica.columna("Descripción", 230, Incidente::descripcion)),
                 "incidente",
                 "incidentes");
+        tabla.configurarDetalleVisual(i -> FichasDetalleSica.fichaIncidente(
+                i,
+                permisos.contains("consultar_persona") && permisos.contains("consultar_visita")
+                        ? () -> mostrarHistorialPersonaAsync(i.visita().persona()) : null));
+        if (permisos.contains("consultar_persona") && permisos.contains("consultar_visita")) {
+            tabla.configurarDobleClic(i -> mostrarHistorialPersonaAsync(i.visita().persona()));
+        }
         if (conAcciones) {
             tabla.agregarFiltroControl(crearBotonSecundario("Actualizar", () ->
                     cargarDatosParaDialogo("Actualizando incidentes…",
                             () -> servicios.incidentes().buscarTodos(actor),
                             tabla::actualizarDatos)));
             if (opcionesMenu.containsKey(11)) {
-                tabla.agregarAccionContextual(crearBotonSecundario("+ Registrar incidente",
-                        () -> registrarIncidenteAsync(null)));
+                Button regInc = new Button("+ Registrar incidente");
+                regInc.getStyleClass().add("btn-primary-cta");
+                regInc.setOnAction(e -> registrarIncidenteAsync(null));
+                tabla.agregarAccionContextual(regInc);
+            }
+            if (permisos.contains("consultar_persona") && permisos.contains("consultar_visita")) {
+                Button verExp = crearBotonSecundario("Abrir expediente", () -> {
+                    Incidente sel = tabla.tabla().getSelectionModel().getSelectedItem();
+                    if (sel != null) {
+                        mostrarHistorialPersonaAsync(sel.visita().persona());
+                    }
+                });
+                verExp.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+                tabla.agregarAccionContextual(verExp);
             }
         }
         if (resaltarId != null) {
@@ -2335,51 +3621,106 @@ final class DashboardView extends BorderPane {
         tituloVista.setText("Empresas");
         subtituloVista.setText("Directorio de empresas vinculadas a Zona Acme.");
         registrarVistaNavegable("Inicio  ›  Administración  ›  Empresas", () -> cargarEmpresasAsync(null));
+        record DatosEmpresas(List<Empresa> empresas, Map<Integer, Long> conteoPersonas) {}
         cargarVistaAsincrona("Consultando empresas…",
-                () -> servicios.empresas().buscarTodas(actor),
-                empresas -> {
+                () -> {
+                    List<Empresa> empresas = servicios.empresas().buscarTodas(actor);
+                    Map<Integer, Long> conteo = new LinkedHashMap<>();
+                    if (permisos.contains("consultar_persona")) {
+                        for (Persona p : servicios.personas().buscarTodas(actor)) {
+                            if (p.empresa() != null && p.empresa().id() != null) {
+                                conteo.merge(p.empresa().id(), 1L, Long::sum);
+                            }
+                        }
+                    }
+                    return new DatosEmpresas(empresas, conteo);
+                },
+                datosEmp -> {
                     TablaPaginada<Empresa> tabla = new TablaPaginada<>(
-                            empresas,
+                            datosEmp.empresas(),
                             this::detalleEmpresa,
                             Empresa::id,
                             List.of(
                                     ComponentesSica.columnaNumerica("ID", 54, e -> e.id().toString()),
-                                    ComponentesSica.columna("Empresa", 260, Empresa::nombre),
+                                    ComponentesSica.columnaConFoto(
+                                            "Empresa", 280,
+                                            e -> IconosSica.crearEmblemaEmpresa(e.nombre(), 36),
+                                            Empresa::nombre,
+                                            e -> "EMP-" + e.id()),
                                     ComponentesSica.columna("Contacto principal", 230, e -> valorVisible(e.contactoPrincipal()))),
                             "empresa",
                             "empresas");
+                    tabla.configurarDetalleVisual(e -> FichasDetalleSica.fichaEmpresa(
+                            e, datosEmp.conteoPersonas().get(e.id())));
+                    if (permisos.contains("consultar_persona")) {
+                        tabla.configurarDobleClic(emp -> {
+                            filtroEmpresaPendiente = emp.nombre();
+                            cargarPersonasAsync(null);
+                        });
+                    }
                     tabla.agregarFiltroControl(crearBotonSecundario("Actualizar", () ->
                             cargarDatosParaDialogo("Actualizando empresas…",
                                     () -> servicios.empresas().buscarTodas(actor),
                                     tabla::actualizarDatos)));
                     if (opcionesMenu.containsKey(16)) {
-                        tabla.agregarAccionContextual(crearBotonSecundario("+ Crear empresa", this::crearEmpresa));
+                        Button crear = new Button("+ Crear empresa");
+                        crear.getStyleClass().add("btn-primary-cta");
+                        crear.setOnAction(e -> crearEmpresa());
+                        tabla.agregarAccionContextual(crear);
+                    }
+                    if (permisos.contains("consultar_persona")) {
+                        Button verPers = crearBotonSecundario("Ver personas vinculadas", () -> {
+                            Empresa sel = tabla.tabla().getSelectionModel().getSelectedItem();
+                            if (sel != null) {
+                                filtroEmpresaPendiente = sel.nombre();
+                                cargarPersonasAsync(null);
+                            }
+                        });
+                        verPers.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+                        tabla.agregarAccionContextual(verPers);
+                    }
+                    MenuButton masEmp = new MenuButton("Más acciones");
+                    masEmp.getStyleClass().add("btn-more-menu");
+                    masEmp.getItems().add(crearItemNav("Ver en mapa de edificios", this::mostrarMapaEdificiosAsync));
+                    if (opcionesMenu.containsKey(23)) {
+                        MenuItem regTrab = new MenuItem("Registrar trabajador en empresa seleccionada");
+                        regTrab.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+                        regTrab.setOnAction(e -> {
+                            Empresa sel = tabla.tabla().getSelectionModel().getSelectedItem();
+                            if (sel != null) {
+                                crearPersonaAsync(sel, null, Persona.TipoPersona.TRABAJADOR);
+                            }
+                        });
+                        masEmp.getItems().add(regTrab);
                     }
                     if (opcionesMenu.containsKey(17)) {
-                        Button editar = crearBotonSecundario("Actualizar selección", () -> {
+                        MenuItem editar = new MenuItem("Actualizar empresa seleccionada");
+                        editar.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+                        editar.setOnAction(e -> {
                             Empresa sel = tabla.tabla().getSelectionModel().getSelectedItem();
                             if (sel != null) {
                                 actualizarEmpresaAsync(sel);
                             }
                         });
-                        editar.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
-                        tabla.agregarAccionContextual(editar);
+                        masEmp.getItems().add(editar);
                     }
                     if (opcionesMenu.containsKey(18)) {
-                        Button eliminar = crearBotonSecundario("Eliminar selección", () -> {
+                        MenuItem eliminar = new MenuItem("Eliminar empresa seleccionada…");
+                        eliminar.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+                        eliminar.setOnAction(e -> {
                             Empresa sel = tabla.tabla().getSelectionModel().getSelectedItem();
                             if (sel != null) {
                                 eliminarEmpresaAsync(sel);
                             }
                         });
-                        eliminar.getStyleClass().add("action-reject");
-                        eliminar.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
-                        tabla.agregarAccionContextual(eliminar);
+                        masEmp.getItems().addAll(new SeparatorMenuItem(), eliminar);
                     }
+                    tabla.agregarAccionContextual(masEmp);
                     if (resaltarId != null) {
                         tabla.resaltarClave(resaltarId, configuracionVisual.animacionesSuaves());
                     }
                     contenido.getChildren().setAll(tabla);
+                    AnimacionesSica.aparecerVista(tabla, configuracionVisual.animacionesSuaves());
                 },
                 () -> cargarEmpresasAsync(resaltarId));
     }
@@ -2390,26 +3731,52 @@ final class DashboardView extends BorderPane {
         tituloVista.setText("Usuarios");
         subtituloVista.setText("Cuentas institucionales, roles y estado de actividad.");
         registrarVistaNavegable("Inicio  ›  Administración  ›  Usuarios", () -> cargarUsuariosAsync(null));
+        record DatosUsuarios(List<Usuario> usuarios, Map<Integer, Set<String>> permisosPorRol) {}
         cargarVistaAsincrona("Consultando usuarios…",
-                () -> servicios.usuarios().buscarTodos(actor),
-                usuarios -> {
+                () -> {
+                    List<Usuario> usuarios = servicios.usuarios().buscarTodos(actor);
+                    Map<Integer, Set<String>> permisosPorRol = new LinkedHashMap<>();
+                    for (Usuario u : usuarios) {
+                        if (u.rol().id() != null && !permisosPorRol.containsKey(u.rol().id())) {
+                            try {
+                                permisosPorRol.put(u.rol().id(),
+                                        servicios.usuarios().consultarExpediente(actor, u.id()).permisosAsignadosAlRol());
+                            } catch (RuntimeException ignorado) {
+                                // Si no es posible consultar permisos de una cuenta auxiliar, continúa sin bloquear
+                            }
+                        }
+                    }
+                    return new DatosUsuarios(usuarios, permisosPorRol);
+                },
+                datos -> {
                     TablaPaginada<Usuario> tabla = new TablaPaginada<>(
-                            usuarios,
+                            datos.usuarios(),
                             this::detalleUsuario,
                             Usuario::id,
                             List.of(
                                     ComponentesSica.columnaNumerica("ID", 52, u -> u.id().toString()),
-                                    ComponentesSica.columna("Nombre", 160, Usuario::nombre),
-                                    ComponentesSica.columna("Correo", 180, Usuario::email),
+                                    ComponentesSica.columnaConFoto(
+                                            "Usuario", 235,
+                                            AvataresSica::crearMiniaturaUsuario,
+                                            Usuario::nombre,
+                                            Usuario::email),
                                     ComponentesSica.columna("Rol", 165, u -> u.rol().nombre()),
                                     ComponentesSica.columnaEstado(
-                                            "Estado", 95, this::estadoUsuario,
+                                            "Estado", 100, this::estadoUsuario,
                                             u -> u.estaActivo() ? "status-success" : "status-neutral",
                                             u -> u.estaActivo()
                                                     ? "Cuenta habilitada para iniciar sesión."
                                                     : "Cuenta inactiva.")),
                             "usuario",
                             "usuarios");
+                    tabla.configurarDetalleVisual(u -> {
+                        Set<String> perms = datos.permisosPorRol().getOrDefault(u.rol().id(), Set.of());
+                        return FichasDetalleSica.fichaUsuario(
+                                u,
+                                perms,
+                                () -> FichasDetalleSica.mostrarDialogoFichaUsuario(
+                                        stage, u, perms, configuracionVisual));
+                    });
 
                     ComboBox<String> filtroEstado = new ComboBox<>();
                     filtroEstado.getItems().addAll("Todos los estados", "Activo", "Inactivo");
@@ -2423,39 +3790,60 @@ final class DashboardView extends BorderPane {
                                     tabla::actualizarDatos)));
 
                     if (opcionesMenu.containsKey(20)) {
-                        tabla.agregarAccionContextual(crearBotonSecundario("+ Crear usuario", this::crearUsuarioAsync));
+                        Button crearUsr = new Button("+ Crear usuario");
+                        crearUsr.getStyleClass().add("btn-primary-cta");
+                        crearUsr.setOnAction(e -> crearUsuarioAsync());
+                        tabla.agregarAccionContextual(crearUsr);
                     }
-                    if (opcionesMenu.containsKey(21)) {
-                        Button editar = crearBotonSecundario("Actualizar selección", () -> {
-                            Usuario sel = tabla.tabla().getSelectionModel().getSelectedItem();
-                            if (sel != null) {
-                                actualizarUsuarioAsync(sel);
-                            }
-                        });
-                        editar.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
-                        tabla.agregarAccionContextual(editar);
-                    }
-                    if (opcionesMenu.containsKey(22)) {
-                        Button eliminar = crearBotonSecundario("Eliminar selección", () -> {
-                            Usuario sel = tabla.tabla().getSelectionModel().getSelectedItem();
-                            if (sel != null) {
-                                eliminarUsuarioAsync(sel);
-                            }
-                        });
-                        eliminar.getStyleClass().add("action-reject");
-                        eliminar.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
-                        tabla.agregarAccionContextual(eliminar);
+                    Button verFicha = crearBotonSecundario("Ver ficha completa", () -> {
+                        Usuario sel = tabla.tabla().getSelectionModel().getSelectedItem();
+                        if (sel != null) {
+                            Set<String> perms = sel.estaActivo()
+                                    ? datos.permisosPorRol().getOrDefault(sel.rol().id(), Set.of())
+                                    : Set.of();
+                            FichasDetalleSica.mostrarDialogoFichaUsuario(stage, sel, perms, configuracionVisual);
+                        }
+                    });
+                    verFicha.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+                    tabla.agregarAccionContextual(verFicha);
+
+                    if (opcionesMenu.containsKey(21) || opcionesMenu.containsKey(22)) {
+                        MenuButton masUsr = new MenuButton("Más acciones");
+                        masUsr.getStyleClass().add("btn-more-menu");
+                        masUsr.disableProperty().bind(tabla.tabla().getSelectionModel().selectedItemProperty().isNull());
+                        if (opcionesMenu.containsKey(21)) {
+                            MenuItem editar = new MenuItem("Actualizar usuario seleccionado");
+                            editar.setOnAction(e -> {
+                                Usuario sel = tabla.tabla().getSelectionModel().getSelectedItem();
+                                if (sel != null) {
+                                    actualizarUsuarioAsync(sel);
+                                }
+                            });
+                            masUsr.getItems().add(editar);
+                        }
+                        if (opcionesMenu.containsKey(22)) {
+                            MenuItem eliminar = new MenuItem("Eliminar usuario seleccionado…");
+                            eliminar.setOnAction(e -> {
+                                Usuario sel = tabla.tabla().getSelectionModel().getSelectedItem();
+                                if (sel != null) {
+                                    eliminarUsuarioAsync(sel);
+                                }
+                            });
+                            masUsr.getItems().addAll(new SeparatorMenuItem(), eliminar);
+                        }
+                        tabla.agregarAccionContextual(masUsr);
                     }
                     if (resaltarId != null) {
                         tabla.resaltarClave(resaltarId, configuracionVisual.animacionesSuaves());
                     }
                     contenido.getChildren().setAll(tabla);
+                    AnimacionesSica.aparecerVista(tabla, configuracionVisual.animacionesSuaves());
                 },
                 () -> cargarUsuariosAsync(resaltarId));
     }
 
     private TablaPaginada<BitacoraAuditoria> tablaAuditoria(List<BitacoraAuditoria> registros) {
-        return new TablaPaginada<>(
+        TablaPaginada<BitacoraAuditoria> tabla = new TablaPaginada<>(
                 registros,
                 this::detalleAuditoria,
                 BitacoraAuditoria::id,
@@ -2468,6 +3856,8 @@ final class DashboardView extends BorderPane {
                         ComponentesSica.columna("Registro", 75, a -> Objects.toString(a.registroIdAfectado(), "—"))),
                 "registro de auditoría",
                 "registros de auditoría");
+        tabla.configurarDetalleVisual(FichasDetalleSica::fichaAuditoria);
+        return tabla;
     }
 
     // =========================================================================
@@ -2581,7 +3971,29 @@ final class DashboardView extends BorderPane {
         HBox.setHgrow(distribucion, Priority.ALWAYS);
         HBox.setHgrow(empresasPanel, Priority.ALWAYS);
 
-        VBox resumen = new VBox(14, metricas, graficosFila);
+        HBox analiticaExtra = new HBox(14,
+                PanelEstadisticasSica.crearHorariosPico(reporte.visitas()),
+                PanelEstadisticasSica.crearDistribucionTipo(reporte.visitas()));
+        analiticaExtra.getChildren().forEach(n -> HBox.setHgrow(n, Priority.ALWAYS));
+
+        Label estadoImp = new Label();
+        estadoImp.getStyleClass().add("panel-subtitle");
+        Button btnImprimir = crearBotonSecundario("Imprimir resumen del reporte", () -> {
+            javafx.print.PrinterJob job = javafx.print.PrinterJob.createPrinterJob();
+            if (job == null) {
+                estadoImp.setText("No se detectó una impresora instalada en este equipo.");
+                return;
+            }
+            if (job.showPrintDialog(stage) && job.printPage(graficosFila)) {
+                job.endJob();
+                estadoImp.setText("Resumen enviado a impresión.");
+            }
+        });
+        btnImprimir.setGraphic(IconosSica.crear(IconosSica.Tipo.IMPRIMIR, 14, "#2563EB"));
+        HBox barraReporte = new HBox(10, btnImprimir, estadoImp);
+        barraReporte.setAlignment(Pos.CENTER_LEFT);
+
+        VBox resumen = new VBox(14, barraReporte, metricas, graficosFila, analiticaExtra);
         resumen.getStyleClass().add("report-overview");
         ScrollPane scroll = new ScrollPane(resumen);
         scroll.setFitToWidth(true);
@@ -2618,17 +4030,43 @@ final class DashboardView extends BorderPane {
     }
 
     private void mostrarEntornoOperativo(Modulo categoria) {
+        detenerMonitoreoActivo();
         barraModulos.setVisible(true);
         if (moduloActivo != null) {
-            moduloActivo.getStyleClass().remove("module-menu-active");
+            moduloActivo.getStyleClass().remove("role-nav-active");
         }
         moduloActivo = menusModulo.get(categoria);
         if (moduloActivo != null) {
-            moduloActivo.getStyleClass().add("module-menu-active");
+            marcarNavRolPorModulo(categoria);
         }
         contenido.getStyleClass().remove("home-surface");
         tituloVista.setVisible(true);
         subtituloVista.setVisible(true);
+    }
+
+    private void marcarNavRolPorModulo(Modulo categoria) {
+        String clave = switch (espacioTrabajo) {
+            case ADMINISTRACION -> switch (categoria) {
+                case ADMINISTRACION -> opcionEnCurso == 15 || opcionEnCurso == 16 || opcionEnCurso == 17 || opcionEnCurso == 18
+                        ? "COMPLEJO" : "DIRECTORIOS";
+                case REPORTES -> "CONFIG";
+                default -> "ACTIVIDAD";
+            };
+            case SUPERVISION -> switch (categoria) {
+                case INCIDENTES -> "INCIDENTES";
+                case REPORTES -> "REPORTES";
+                default -> "MOVIMIENTOS";
+            };
+            case VIGILANCIA -> switch (categoria) {
+                case INCIDENTES -> "NOVEDADES";
+                default -> opcionEnCurso == 9 || opcionEnCurso == 10 ? "SOLICITUDES"
+                        : (opcionEnCurso == 7 || opcionEnCurso == 8 ? "CONTROL" : "MOVIMIENTOS");
+            };
+            case FUNCIONARIO -> opcionEnCurso == 4 || opcionEnCurso == 5 || opcionEnCurso == 6 ? "SOLICITUDES"
+                    : (opcionEnCurso == 3 || opcionEnCurso == 1 ? "INVITADOS" : "HISTORIAL");
+            default -> categoria.name();
+        };
+        marcarNavRolActiva(clave);
     }
 
     private void abrirModulo(Modulo modulo) {
@@ -2776,7 +4214,12 @@ final class DashboardView extends BorderPane {
                             + " · La ocupación registrada puede incluir personas que salieron sin registrar su salida.");
                     nota.setWrapText(true);
                     nota.getStyleClass().add("panel-subtitle");
-                    HBox opciones = new HBox(12, crearAccesoOcupacion("Actualizar ocupación"), nota);
+                    HBox opciones = new HBox(12, crearAccesoOcupacion("Actualizar ocupación"));
+                    if (permisos.contains("generar_reporte")) {
+                        opciones.getChildren().add(
+                                crearBotonSecundario("Exportar CSV…", this::mostrarExportacionCsvOcupacion));
+                    }
+                    opciones.getChildren().add(nota);
                     opciones.setAlignment(Pos.CENTER_LEFT);
 
                     TablaPaginada<Visita> tabla = new TablaPaginada<>(
@@ -2784,14 +4227,22 @@ final class DashboardView extends BorderPane {
                             this::detalleVisita,
                             Visita::id,
                             List.of(
-                                    ComponentesSica.columna("Persona", 180, v -> v.persona().nombre()),
-                                    ComponentesSica.columna("Documento", 120, v -> v.persona().documentoIdentidad()),
+                                    ComponentesSica.columnaConFoto(
+                                            "Persona", 220,
+                                            v -> AvataresSica.crearMiniaturaTabla(v.persona()),
+                                            v -> v.persona().nombre(),
+                                            v -> v.persona().documentoIdentidad() + " · " + tipoPersona(v.persona())),
                                     ComponentesSica.columna("Empresa", 175, v -> nombreEmpresa(v.persona().empresa())),
-                                    ComponentesSica.columna("Tipo", 100, v -> tipoPersona(v.persona())),
                                     ComponentesSica.columna("Entrada", 130, v -> formatearFechaVisita(v.fechaEntrada())),
                                     ComponentesSica.columna("Tiempo registrado", 130, v -> tiempoDentro(v.fechaEntrada(), corte))),
                             "persona dentro",
                             "personas dentro");
+                    tabla.configurarDetalleVisual(v -> FichasDetalleSica.fichaVisita(
+                            v,
+                            servicios.credencialesQr(),
+                            permisos.contains("consultar_persona") && permisos.contains("consultar_visita")
+                                    ? () -> mostrarHistorialPersonaAsync(v.persona()) : null,
+                            null));
 
                     Map<Empresa, Long> porEmpresa = new LinkedHashMap<>();
                     presentes.forEach(v -> porEmpresa.merge(v.persona().empresa(), 1L, Long::sum));
@@ -2802,10 +4253,18 @@ final class DashboardView extends BorderPane {
                             e -> nombreEmpresa(e.getKey()) + " · " + e.getValue() + " personas registradas dentro",
                             e -> nombreEmpresa(e.getKey()),
                             List.of(
-                                    ComponentesSica.columna("Empresa", 320, e -> nombreEmpresa(e.getKey())),
+                                    ComponentesSica.columnaConFoto(
+                                            "Empresa", 320,
+                                            e -> IconosSica.crearEmblemaEmpresa(nombreEmpresa(e.getKey()), 36),
+                                            e -> nombreEmpresa(e.getKey()),
+                                            e -> e.getKey() == null ? "Sin empresa" : "EMP-" + e.getKey().id()),
                                     ComponentesSica.columnaNumerica("Personas dentro", 150, e -> e.getValue().toString())),
                             "empresa",
                             "empresas");
+                    tablaEmpresas.configurarDetalleVisual(e -> e.getKey() != null
+                            ? FichasDetalleSica.fichaEmpresa(e.getKey(), e.getValue())
+                            : FichasDetalleSica.fichaTextoEstructurado("Visitantes sin empresa",
+                                    "Personas registradas dentro: " + e.getValue()));
 
                     TabPane pestanas = new TabPane(
                             new Tab("Personas dentro (" + presentes.size() + ")", tabla),
@@ -2824,8 +4283,10 @@ final class DashboardView extends BorderPane {
     // =========================================================================
 
     private void mostrarInicioAsync() {
+        detenerMonitoreoActivo();
         opcionEnCurso = 0;
-        barraModulos.setVisible(false);
+        barraModulos.setVisible(true);
+        marcarNavRolActiva("INICIO");
         tituloVista.setVisible(false);
         subtituloVista.setVisible(false);
         if (!contenido.getStyleClass().contains("home-surface")) {
@@ -2839,16 +4300,25 @@ final class DashboardView extends BorderPane {
         boolean puedeAprobar = permisos.contains("aprobar_visita");
         boolean administracion = espacioTrabajo == EspacioTrabajo.ADMINISTRACION;
 
-        cargarVistaAsincrona("Cargando tu panel de control…",
-                () -> new DatosInicio(
-                        puedeVerPersonas ? servicios.personas().buscarTodas(actor) : List.of(),
-                        puedeVerVisitas ? servicios.visitas().buscarTodas(actor) : List.of(),
-                        puedeVerIncidentes ? servicios.incidentes().buscarTodos(actor) : List.of(),
-                        puedeAprobar ? servicios.visitas().buscarPendientesDeAprobacion(actor) : List.of(),
-                        administracion && permisos.contains("consultar_empresa")
-                                ? servicios.empresas().buscarTodas(actor).size() : null,
-                        administracion && permisos.contains("consultar_usuario")
-                                ? servicios.usuarios().buscarTodos(actor) : List.of()),
+        cargarVistaAsincrona("Cargando tu espacio de trabajo…",
+                () -> {
+                    List<BandejaTrabajoService.ElementoBandeja> bandeja = List.of();
+                    try {
+                        bandeja = bandejaTrabajoService.consultar(actor);
+                    } catch (RuntimeException ignored) {
+                        // La bandeja complementaria no bloquea la carga de Inicio si algún permiso está ausente.
+                    }
+                    return new DatosInicio(
+                            puedeVerPersonas ? servicios.personas().buscarTodas(actor) : List.of(),
+                            puedeVerVisitas ? servicios.visitas().buscarTodas(actor) : List.of(),
+                            puedeVerIncidentes ? servicios.incidentes().buscarTodos(actor) : List.of(),
+                            puedeAprobar ? servicios.visitas().buscarPendientesDeAprobacion(actor) : List.of(),
+                            administracion && permisos.contains("consultar_empresa")
+                                    ? servicios.empresas().buscarTodas(actor).size() : null,
+                            administracion && permisos.contains("consultar_usuario")
+                                    ? servicios.usuarios().buscarTodos(actor) : List.of(),
+                            bandeja);
+                },
                 datos -> renderizarInicio(datos, puedeVerPersonas, puedeVerVisitas, puedeVerIncidentes),
                 this::mostrarInicioAsync);
     }
@@ -2868,91 +4338,76 @@ final class DashboardView extends BorderPane {
         long aprobadas = visitas.stream().filter(v -> v.estado() == Visita.EstadoVisita.APROBADO).count();
         long prohibidas = personas.stream()
                 .filter(p -> p.estadoAcceso() == Persona.EstadoAcceso.CON_PROHIBICION_INGRESO).count();
+        boolean oscuro = esTemaOscuro();
 
         VBox pagina = new VBox(16);
         pagina.getStyleClass().add("home-content");
-        pagina.getChildren().add(crearCabeceraInicio());
+        pagina.getChildren().add(crearHeroRol(datos));
+
         if (avisoEspacio != null) {
             Label aviso = new Label(avisoEspacio);
             aviso.setWrapText(true);
             aviso.getStyleClass().add("workspace-switch-note");
             pagina.getChildren().add(aviso);
         }
-        Node prioridad = crearPrioridadEspacio(datos);
-        if (prioridad != null) {
-            pagina.getChildren().add(prioridad);
-        }
 
-        Node atencion = crearPanelAtencionPersonalizado(misPendientes, dentro, aprobadas, prohibidas);
-        if (atencion != null) {
-            pagina.getChildren().add(atencion);
-        }
-
-
-        HBox metricas = new HBox(14);
-        if (puedeVerPersonas) {
-            metricas.getChildren().add(enlazarMetrica(crearMetrica(
-                    "Personas registradas", "●", Integer.toString(personas.size()),
-                    prohibidas > 0 ? prohibidas + " con restricción" : null, "metric-blue"),
-                    true, "Consultar personas", () -> navegar(1)));
-        }
-        if (puedeVerVisitas) {
-            metricas.getChildren().add(enlazarMetrica(crearMetrica(
-                    "Dentro del complejo", "↪", Long.toString(dentro),
-                    "Ocupación registrada", "metric-teal"),
-                    true, "Consultar ocupación registrada", this::mostrarOcupacionAsync));
-            metricas.getChildren().add(enlazarMetrica(crearMetrica(
-                    "Solicitudes pendientes", "◷", Long.toString(pendientes),
-                    !misPendientes.isEmpty() ? misPendientes.size() + " asignadas a ti" : "Total pendientes",
-                    "metric-amber"),
-                    true, "Consultar visitas pendientes", () -> filtrarVisitasInicio(VISITAS_PENDIENTES)));
-        }
-        if (puedeVerIncidentes) {
-            metricas.getChildren().add(enlazarMetrica(crearMetrica(
-                    "Incidentes", "!", Integer.toString(incidentes.size()),
-                    "Reportes registrados", "metric-rose"),
-                    true, "Consultar incidentes", () -> navegar(12)));
-        }
+        // Fila limpia de KPIs ejecutivos con sparkline real (sin rellenos pastel)
+        HBox metricas = crearMetricasEnfocadasRol(
+                datos, puedeVerPersonas, puedeVerVisitas, puedeVerIncidentes,
+                dentro, pendientes, aprobadas, prohibidas, oscuro);
         if (!metricas.getChildren().isEmpty()) {
             pagina.getChildren().add(metricas);
         }
 
+        // Contenido operativo específico por rol + bandeja operativa prioritaria (§12)
+        if (espacioTrabajo == EspacioTrabajo.VIGILANCIA && opcionesMenu.containsKey(7)) {
+            pagina.getChildren().add(crearBusquedaPorteria());
+        } else if (espacioTrabajo == EspacioTrabajo.FUNCIONARIO) {
+            HBox bloqueFunc = new HBox(16);
+            VBox solicitudesCard = crearPanelSolicitudesCompactas(misPendientes);
+            HBox.setHgrow(solicitudesCard, Priority.ALWAYS);
+            solicitudesCard.setPrefWidth(460);
+            Node agendaNode = crearAgendaFuncionario(datos);
+            bloqueFunc.getChildren().add(solicitudesCard);
+            if (agendaNode != null) {
+                HBox.setHgrow(agendaNode, Priority.ALWAYS);
+                bloqueFunc.getChildren().add(agendaNode);
+            }
+            pagina.getChildren().add(bloqueFunc);
+        }
+
+        Node bandejaNode = crearBandejaOperativaInicio(datos.bandejaPrioritaria());
+        if (bandejaNode != null) {
+            pagina.getChildren().add(bandejaNode);
+        }
+
+        // Gráfico de área suavizado de ancho completo (Entradas y salidas reales — 14 días)
+        if (puedeVerVisitas && espacioTrabajo != EspacioTrabajo.FUNCIONARIO) {
+            pagina.getChildren().add(GraficosSica.crearAreaEntradasSalidas(
+                    visitas,
+                    14,
+                    "Actividad de accesos — últimos 14 días",
+                    "Entradas y salidas registradas en MySQL por jornada",
+                    oscuro));
+        }
+
+        // Diagrama real de ciclo de vida + Tabla minimalista de actividad reciente
         if (puedeVerVisitas) {
-            pagina.getChildren().add(crearResumenVisitas(visitas));
-        }
-
-        pagina.getChildren().add(crearAccionesRapidasYPersonalizadas());
-        pagina.getChildren().add(crearModulosInicio());
-
-        if (puedeVerVisitas || puedeVerIncidentes) {
-            HBox actividad = new HBox(16);
-            actividad.setFillHeight(false);
-            if (puedeVerVisitas) {
-                VBox grafico = crearGraficoMovimientos(visitas);
-                HBox.setHgrow(grafico, Priority.ALWAYS);
-                actividad.getChildren().add(grafico);
-            }
-            VBox movimientos = crearPanelMovimientos(visitas, incidentes);
-            HBox.setHgrow(movimientos, Priority.ALWAYS);
-            actividad.getChildren().add(movimientos);
-            pagina.getChildren().add(actividad);
+            pagina.getChildren().add(DiagramasSica.cicloDeVidaVisitas(
+                    visitas,
+                    espacioTrabajo == EspacioTrabajo.FUNCIONARIO
+                            ? "Estado de tus visitas y solicitudes"
+                            : "Ciclo de vida de visitas del complejo",
+                    this::filtrarVisitasInicio));
         }
 
         if (puedeVerVisitas || puedeVerIncidentes) {
-            HBox paneles = new HBox(16);
-            if (puedeVerVisitas) {
-                VBox panelVisitas = crearPanelVisitas(visitas, true);
-                panelVisitas.setPrefWidth(440);
-                HBox.setHgrow(panelVisitas, Priority.ALWAYS);
-                paneles.getChildren().add(panelVisitas);
-            }
-            if (puedeVerIncidentes) {
-                VBox panelIncidentes = crearPanelIncidentes(incidentes, true);
-                panelIncidentes.setPrefWidth(440);
-                HBox.setHgrow(panelIncidentes, Priority.ALWAYS);
-                paneles.getChildren().add(panelIncidentes);
-            }
-            pagina.getChildren().add(paneles);
+            pagina.getChildren().add(crearTablaActividadReciente(visitas, incidentes));
+        }
+
+        Node accesosPersonales = crearBarraFavoritosCompacta();
+        if (accesosPersonales != null) {
+            pagina.getChildren().add(accesosPersonales);
         }
 
         ScrollPane desplazamiento = new ScrollPane(pagina);
@@ -2960,6 +4415,485 @@ final class DashboardView extends BorderPane {
         desplazamiento.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         desplazamiento.getStyleClass().add("home-scroll");
         contenido.getChildren().setAll(desplazamiento);
+        AnimacionesSica.aparecerVista(pagina, configuracionVisual.animacionesSuaves());
+    }
+
+    private HBox crearHeroRol(DatosInicio datos) {
+        String tituloTxt;
+        String pregunta;
+        String textoCta;
+        Runnable accionCta;
+        List<MenuItem> secundarias = new ArrayList<>();
+
+        switch (espacioTrabajo) {
+            case ADMINISTRACION -> {
+                tituloTxt = "Resumen ejecutivo";
+                pregunta = "Estructura del complejo, directorios institucionales y actividad reciente en MySQL.";
+                if (permisos.contains("consultar_empresa")) {
+                    textoCta = "Explorar complejo";
+                    accionCta = this::mostrarMapaEdificiosAsync;
+                } else {
+                    textoCta = "Consultar personas";
+                    accionCta = () -> navegar(1);
+                }
+                agregarItemSiPermitido(secundarias, 16, "Nueva empresa");
+                agregarItemSiPermitido(secundarias, 20, "Nuevo usuario");
+                agregarItemSiPermitido(secundarias, 23, "Registrar persona");
+                if (permisos.contains("consultar_visita")) {
+                    secundarias.add(new SeparatorMenuItem());
+                    secundarias.add(crearItemNav("Centro de monitoreo", this::mostrarCentroMonitoreoAsync));
+                    secundarias.add(crearItemNav("Centro de emergencias", this::mostrarCentroEmergenciasAsync));
+                }
+                if (permisos.contains("generar_reporte")) {
+                    secundarias.add(crearItemNav("Exportar ocupación (CSV)…", this::mostrarExportacionCsvOcupacion));
+                }
+            }
+            case SUPERVISION -> {
+                tituloTxt = "Centro de operaciones";
+                pregunta = "Ocupación registrada, alertas de permanencia, incidentes y trazabilidad.";
+                textoCta = "Abrir monitoreo";
+                accionCta = this::mostrarCentroMonitoreoAsync;
+                if (permisos.contains("consultar_visita")) {
+                    secundarias.add(crearItemNav("Centro de alertas", this::mostrarCentroAlertasAsync));
+                    secundarias.add(crearItemNav("Centro de emergencias", this::mostrarCentroEmergenciasAsync));
+                    secundarias.add(crearItemNav("Calendario de visitas", this::mostrarCalendarioVisitasAsync));
+                    secundarias.add(crearItemNav("Relevo de turnos", this::mostrarRelevoTurnosAsync));
+                }
+                agregarItemSiPermitido(secundarias, 11, "Registrar incidente");
+                agregarItemSiPermitido(secundarias, 14, "Reporte de auditoría");
+                if (permisos.contains("generar_reporte")) {
+                    secundarias.add(crearItemNav("Exportar ocupación (CSV)…", this::mostrarExportacionCsvOcupacion));
+                }
+            }
+            case VIGILANCIA -> {
+                tituloTxt = "Control de portería";
+                pregunta = "Verifica identidad por documento, carné o QR y registra el movimiento autorizado.";
+                if (puedeUsarCentroIdentificacion()) {
+                    textoCta = "Abrir Portería";
+                    accionCta = this::mostrarPorteriaInteligenteAsync;
+                } else {
+                    textoCta = "Verificar entrada";
+                    accionCta = () -> navegar(7);
+                }
+                agregarItemSiPermitido(secundarias, 10, "Invitado no anunciado (guiado)");
+                agregarItemSiPermitido(secundarias, 9, "Pase temporal por olvido (guiado)");
+                agregarItemSiPermitido(secundarias, 8, "Registrar salida");
+                if (permisos.contains("consultar_visita")) {
+                    secundarias.add(new SeparatorMenuItem());
+                    secundarias.add(crearItemNav("Centro de emergencias", this::mostrarCentroEmergenciasAsync));
+                    secundarias.add(crearItemNav("Relevo de turnos", this::mostrarRelevoTurnosAsync));
+                }
+                agregarItemSiPermitido(secundarias, 11, "Registrar incidente");
+            }
+            case FUNCIONARIO -> {
+                tituloTxt = "Agenda y autorizaciones";
+                pregunta = "Responde solicitudes asignadas a tu cuenta y revisa tus visitas programadas.";
+                if (opcionesMenu.containsKey(3)) {
+                    textoCta = "+ Prerregistrar invitado";
+                    accionCta = () -> navegar(3);
+                } else {
+                    textoCta = "Abrir solicitudes";
+                    accionCta = () -> navegar(4);
+                }
+                agregarItemSiPermitido(secundarias, 4, "Bandeja de solicitudes (" + datos.misPendientes().size() + ")");
+                if (permisos.contains("consultar_visita")) {
+                    secundarias.add(crearItemNav("Calendario de visitas", this::mostrarCalendarioVisitasAsync));
+                    secundarias.add(crearItemNav("Ocupación registrada", this::mostrarOcupacionAsync));
+                }
+                agregarItemSiPermitido(secundarias, 2, "Historial de mis visitas");
+            }
+            default -> {
+                tituloTxt = "Panel de control";
+                pregunta = "Accede a tus módulos autorizados desde la barra superior o Ctrl+K.";
+                textoCta = "Buscar (Ctrl+K)";
+                accionCta = this::mostrarBuscadorUniversal;
+            }
+        }
+        secundarias.add(new SeparatorMenuItem());
+        secundarias.add(crearItemNav("Actualizar datos", this::mostrarInicioAsync));
+
+        Label lblTit = new Label(tituloTxt);
+        lblTit.getStyleClass().add("page-header-title");
+        Label lblSub = new Label(pregunta);
+        lblSub.getStyleClass().add("page-header-sub");
+        lblSub.setWrapText(true);
+        VBox textos = new VBox(2, lblTit, lblSub);
+        HBox.setHgrow(textos, Priority.ALWAYS);
+
+        Button btnPrincipal = new Button(textoCta);
+        btnPrincipal.getStyleClass().add("btn-primary-cta");
+        btnPrincipal.setMinWidth(Region.USE_PREF_SIZE);
+        btnPrincipal.setOnAction(e -> accionCta.run());
+
+        MenuButton btnMas = new MenuButton("Más acciones");
+        btnMas.getStyleClass().add("btn-more-menu");
+        btnMas.setMinWidth(Region.USE_PREF_SIZE);
+        btnMas.getItems().addAll(secundarias);
+
+        HBox acciones = new HBox(8, btnPrincipal, btnMas);
+        acciones.setAlignment(Pos.CENTER_RIGHT);
+
+        HBox hero = new HBox(16, textos, acciones);
+        hero.setAlignment(Pos.CENTER_LEFT);
+        hero.getStyleClass().add("page-header-clean");
+        return hero;
+    }
+
+    private HBox crearMetricasEnfocadasRol(
+            DatosInicio datos,
+            boolean puedeVerPersonas,
+            boolean puedeVerVisitas,
+            boolean puedeVerIncidentes,
+            long dentro,
+            long pendientes,
+            long aprobadas,
+            long prohibidas,
+            boolean oscuro) {
+        HBox metricas = new HBox(14);
+        double[] serieVisitas = GraficosSica.serieUltimos7Dias(datos.visitas(), null);
+        double[] serieEntradas = GraficosSica.serieUltimos7Dias(datos.visitas(), v -> v.fechaEntrada() != null);
+        double[] seriePendientes = GraficosSica.serieUltimos7Dias(datos.visitas(), this::estaPendiente);
+        double[] serieAprobadas = GraficosSica.serieUltimos7Dias(datos.visitas(),
+                v -> v.estado() == Visita.EstadoVisita.APROBADO);
+
+        switch (espacioTrabajo) {
+            case ADMINISTRACION -> {
+                if (datos.numeroEmpresas() != null) {
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Empresas", datos.numeroEmpresas().toString(), "Complejo activo", "dot-pill-info",
+                            serieVisitas, "#2563EB", "Ver complejo →", oscuro, this::mostrarMapaEdificiosAsync));
+                }
+                if (puedeVerPersonas) {
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Personas", Integer.toString(datos.personas().size()),
+                            prohibidas > 0 ? prohibidas + " restringidas" : "Directorio activo",
+                            prohibidas > 0 ? "dot-pill-warning" : "dot-pill-neutral",
+                            serieEntradas, "#3B82F6", "Ver personas →", oscuro, () -> navegar(1)));
+                }
+                if (permisos.contains("consultar_usuario")) {
+                    long activos = datos.usuarios().stream().filter(Usuario::estaActivo).count();
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Usuarios activos", Long.toString(activos), "de " + datos.usuarios().size() + " cuentas",
+                            "dot-pill-neutral",
+                            serieAprobadas, "#6366F1", "Ver usuarios →", oscuro, () -> navegar(19)));
+                }
+                if (puedeVerVisitas) {
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Ingresos abiertos", Long.toString(dentro),
+                            pendientes + " pendientes", dentro > 0 ? "dot-pill-success" : "dot-pill-neutral",
+                            serieEntradas, "#10B981", "Ver ocupación →", oscuro, this::mostrarOcupacionAsync));
+                }
+            }
+            case SUPERVISION -> {
+                if (puedeVerVisitas) {
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Ingresos abiertos", Long.toString(dentro), "Ocupación registrada",
+                            dentro > 0 ? "dot-pill-success" : "dot-pill-neutral",
+                            serieEntradas, "#10B981", "Emergencias →", oscuro, this::mostrarCentroEmergenciasAsync));
+                }
+                if (puedeVerPersonas) {
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Restringidas", Long.toString(prohibidas), "Prohibición vigente",
+                            prohibidas > 0 ? "dot-pill-warning" : "dot-pill-neutral",
+                            seriePendientes, "#D97706", "Ver alertas →", oscuro, this::mostrarCentroAlertasAsync));
+                }
+                if (puedeVerIncidentes) {
+                    long hoy = datos.incidentes().stream()
+                            .filter(i -> ocurreEnFecha(i.fecha(), LocalDate.now())).count();
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Incidentes", Integer.toString(datos.incidentes().size()), hoy + " hoy",
+                            hoy > 0 ? "dot-pill-danger" : "dot-pill-neutral",
+                            serieVisitas, "#DC2626", "Ver incidentes →", oscuro, () -> navegar(12)));
+                }
+                if (puedeVerVisitas) {
+                    var cerrado = Visita.EstadoVisita.CERRADA_POR_SISTEMA_SALIDA_OLVIDADA;
+                    long cierres = datos.visitas().stream().filter(v -> v.estado() == cerrado).count();
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Regularizadas", Long.toString(cierres), "Salidas olvidadas", "dot-pill-info",
+                            serieAprobadas, "#2563EB", "Filtrar cierres →", oscuro,
+                            () -> filtrarVisitasInicio(cerrado.nombreEnCatalogo())));
+                }
+            }
+            case VIGILANCIA -> {
+                if (puedeVerVisitas) {
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Aprobadas listas", Long.toString(aprobadas), "Listas para ingreso",
+                            aprobadas > 0 ? "dot-pill-info" : "dot-pill-neutral",
+                            serieAprobadas, "#2563EB", "Ver aprobadas →", oscuro,
+                            () -> filtrarVisitasInicio(Visita.EstadoVisita.APROBADO.nombreEnCatalogo())));
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Ingresos abiertos", Long.toString(dentro), "Personas dentro",
+                            dentro > 0 ? "dot-pill-success" : "dot-pill-neutral",
+                            serieEntradas, "#10B981", "Emergencias →", oscuro, this::mostrarCentroEmergenciasAsync));
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Pendientes", Long.toString(pendientes), "Esperando anfitrión",
+                            pendientes > 0 ? "dot-pill-warning" : "dot-pill-neutral",
+                            seriePendientes, "#D97706", "Ver pendientes →", oscuro,
+                            () -> filtrarVisitasInicio(VISITAS_PENDIENTES)));
+                }
+            }
+            case FUNCIONARIO -> {
+                if (puedeVerVisitas) {
+                    LocalDateTime ahora = LocalDateTime.now();
+                    long proximas = datos.visitas().stream()
+                            .filter(v -> v.funcionarioAnfitrion() != null
+                                    && actor.id().equals(v.funcionarioAnfitrion().id()))
+                            .filter(v -> v.estado() == Visita.EstadoVisita.APROBADO
+                                    && !v.fechaVisitaProgramada().isBefore(ahora))
+                            .count();
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Por responder", Integer.toString(datos.misPendientes().size()),
+                            "Solicitudes asignadas",
+                            !datos.misPendientes().isEmpty() ? "dot-pill-warning" : "dot-pill-neutral",
+                            seriePendientes, "#D97706", "Abrir bandeja →", oscuro, () -> navegar(4)));
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Próximas aprobadas", Long.toString(proximas), "Agenda confirmada",
+                            "dot-pill-info",
+                            serieAprobadas, "#2563EB", "Ver calendario →", oscuro, this::mostrarCalendarioVisitasAsync));
+                    metricas.getChildren().add(crearKpiModerno(
+                            "En complejo", Long.toString(dentro), "Ingresos abiertos",
+                            dentro > 0 ? "dot-pill-success" : "dot-pill-neutral",
+                            serieEntradas, "#10B981", "Ver ocupación →", oscuro, this::mostrarOcupacionAsync));
+                }
+            }
+            default -> {
+                if (puedeVerPersonas) {
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Personas", Integer.toString(datos.personas().size()), "Registradas",
+                            "dot-pill-info", serieVisitas, "#2563EB", "Consultar →", oscuro, () -> navegar(1)));
+                }
+                if (puedeVerVisitas) {
+                    metricas.getChildren().add(crearKpiModerno(
+                            "Dentro", Long.toString(dentro), "Ingresos abiertos",
+                            "dot-pill-success", serieEntradas, "#10B981", "Ocupación →", oscuro,
+                            this::mostrarOcupacionAsync));
+                }
+            }
+        }
+        return metricas;
+    }
+
+    private VBox crearKpiModerno(
+            String etiqueta,
+            String valor,
+            String meta,
+            String clasePill,
+            double[] serie,
+            String colorHex,
+            String textoPie,
+            boolean oscuro,
+            Runnable alAbrir) {
+        Label lblTitulo = new Label(etiqueta);
+        lblTitulo.getStyleClass().add("kpi-modern-label");
+        Label lblMeta = new Label(meta);
+        lblMeta.getStyleClass().addAll("dot-pill", clasePill);
+        Region sp = new Region();
+        HBox.setHgrow(sp, Priority.ALWAYS);
+        HBox top = new HBox(8, lblTitulo, sp, lblMeta);
+        top.setAlignment(Pos.CENTER_LEFT);
+
+        Label lblVal = new Label(valor);
+        lblVal.getStyleClass().add("kpi-modern-value");
+
+        Node spark = GraficosSica.crearSparkline(serie, colorHex, oscuro);
+
+        Label lblPie = new Label(textoPie);
+        lblPie.getStyleClass().add("kpi-modern-link");
+        HBox pie = new HBox(lblPie);
+        pie.getStyleClass().add("kpi-modern-footer");
+
+        VBox card = new VBox(6, top, lblVal, spark, pie);
+        card.getStyleClass().add("kpi-modern-card");
+        HBox.setHgrow(card, Priority.ALWAYS);
+        card.setMinWidth(180);
+        if (alAbrir != null) {
+            card.setOnMouseClicked(e -> alAbrir.run());
+        }
+        return card;
+    }
+
+    /** Tarjetas compactas con foto y acciones directas Aprobar/Rechazar para Funcionario (§13). */
+    private VBox crearPanelSolicitudesCompactas(List<Visita> pendientes) {
+        Label tit = new Label("Solicitudes pendientes de respuesta (" + pendientes.size() + ")");
+        tit.getStyleClass().add("card-title-clean");
+        Label sub = new Label("Aprueba o rechaza directamente las solicitudes asignadas a tu cuenta.");
+        sub.getStyleClass().add("card-subtitle-clean");
+
+        VBox lista = new VBox(8);
+        if (pendientes.isEmpty()) {
+            Label vacio = new Label("No tienes solicitudes pendientes por responder.");
+            vacio.getStyleClass().add("card-subtitle-clean");
+            lista.getChildren().add(vacio);
+        } else {
+            pendientes.stream().limit(4).forEach(v -> {
+                Node av = AvataresSica.crearMiniaturaTabla(v.persona());
+                Label nom = new Label(v.persona().nombre());
+                nom.getStyleClass().add("table-person-name");
+                Label det = new Label(v.persona().documentoIdentidad() + " · "
+                        + formatearFechaVisita(v.fechaVisitaProgramada()));
+                det.getStyleClass().add("card-subtitle-clean");
+                VBox tx = new VBox(2, nom, det);
+                HBox.setHgrow(tx, Priority.ALWAYS);
+
+                HBox fila = new HBox(10, av, tx);
+                fila.setAlignment(Pos.CENTER_LEFT);
+                if (opcionesMenu.containsKey(5)) {
+                    Button bAp = new Button("Aprobar");
+                    bAp.getStyleClass().add("btn-subtle-approve");
+                    bAp.setOnAction(e -> confirmarYDecidirSolicitud(v, true, this::mostrarInicioAsync));
+                    fila.getChildren().add(bAp);
+                }
+                if (opcionesMenu.containsKey(6)) {
+                    Button bRe = new Button("Rechazar");
+                    bRe.getStyleClass().add("btn-subtle-reject");
+                    bRe.setOnAction(e -> confirmarYDecidirSolicitud(v, false, this::mostrarInicioAsync));
+                    fila.getChildren().add(bRe);
+                }
+                fila.getStyleClass().add("request-compact-card");
+                fila.setStyle("-fx-cursor: hand;");
+                fila.setOnMouseClicked(e -> {
+                    if (e.getTarget() instanceof Node n && !(n instanceof Button)) {
+                        abrirSolicitudDirectaAsync(v.id(), this::mostrarInicioAsync);
+                    }
+                });
+                lista.getChildren().add(fila);
+            });
+        }
+
+        VBox card = new VBox(10, new VBox(2, tit, sub), lista);
+        card.getStyleClass().add("surface-card");
+        return card;
+    }
+
+    /** Tabla minimalista estilo Shadcn/Linear de actividad reciente con retratos y dot-pills. */
+    private VBox crearTablaActividadReciente(List<Visita> visitas, List<Incidente> incidentes) {
+        Label tit = new Label("Actividad reciente");
+        tit.getStyleClass().add("card-title-clean");
+        Label sub = new Label("Últimas visitas e incidentes ordenados por fecha registrada en MySQL.");
+        sub.getStyleClass().add("card-subtitle-clean");
+        VBox headText = new VBox(2, tit, sub);
+        HBox.setHgrow(headText, Priority.ALWAYS);
+
+        Button btnVerTodo = new Button("Ver historial →");
+        btnVerTodo.getStyleClass().add("top-ghost-btn");
+        btnVerTodo.setOnAction(e -> navegar(opcionesMenu.containsKey(2) ? 2 : 12));
+        HBox cabecera = new HBox(12, headText, btnVerTodo);
+        cabecera.setAlignment(Pos.CENTER_LEFT);
+
+        // Encabezado de columnas hairline
+        Label c1 = new Label("Persona");
+        c1.getStyleClass().add("clean-col-label");
+        c1.setMinWidth(220);
+        c1.setPrefWidth(250);
+        Label c2 = new Label("Detalle / Empresa");
+        c2.getStyleClass().add("clean-col-label");
+        c2.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(c2, Priority.ALWAYS);
+        Label c3 = new Label("Fecha");
+        c3.getStyleClass().add("clean-col-label");
+        c3.setMinWidth(135);
+        c3.setPrefWidth(135);
+        Label c4 = new Label("Estado");
+        c4.getStyleClass().add("clean-col-label");
+        c4.setMinWidth(180);
+        c4.setPrefWidth(180);
+        HBox colHead = new HBox(12, c1, c2, c3, c4);
+        colHead.getStyleClass().add("clean-list-header");
+
+        VBox filas = new VBox(0);
+        List<Visita> recientes = visitas.stream()
+                .sorted(Comparator.comparing(
+                        (Visita v) -> v.fechaEntrada() != null ? v.fechaEntrada() : v.fechaVisitaProgramada())
+                        .reversed())
+                .limit(6)
+                .toList();
+
+        if (recientes.isEmpty() && incidentes.isEmpty()) {
+            Label vacio = new Label("Sin movimientos recientes registrados.");
+            vacio.getStyleClass().add("card-subtitle-clean");
+            filas.getChildren().add(vacio);
+        } else {
+            for (Visita v : recientes) {
+                Node av = AvataresSica.crearMiniaturaTabla(v.persona());
+                Label nom = new Label(v.persona().nombre());
+                nom.getStyleClass().add("table-person-name");
+                Label doc = new Label(v.persona().documentoIdentidad());
+                doc.getStyleClass().add("card-subtitle-clean");
+                HBox colPersona = new HBox(10, av, new VBox(1, nom, doc));
+                colPersona.setAlignment(Pos.CENTER_LEFT);
+                colPersona.setMinWidth(220);
+                colPersona.setPrefWidth(250);
+
+                String emp = nombreEmpresa(v.persona().empresa());
+                String placaTxt = v.vehiculoPlaca() == null || v.vehiculoPlaca().isBlank()
+                        ? "" : " · Placa " + v.vehiculoPlaca();
+                Label colDet = new Label("Visita #" + v.id() + " · " + emp + placaTxt);
+                colDet.getStyleClass().add("card-subtitle-clean");
+                colDet.setMaxWidth(Double.MAX_VALUE);
+                HBox.setHgrow(colDet, Priority.ALWAYS);
+
+                LocalDateTime fechaRef = v.fechaEntrada() != null ? v.fechaEntrada() : v.fechaVisitaProgramada();
+                Label colFecha = new Label(formatearFechaVisita(fechaRef));
+                colFecha.getStyleClass().add("card-subtitle-clean");
+                colFecha.setMinWidth(135);
+                colFecha.setPrefWidth(135);
+
+                String claseDot = switch (v.estado()) {
+                    case DENTRO -> "dot-pill-success";
+                    case APROBADO -> "dot-pill-info";
+                    case PENDIENTE_APROBACION, PENDIENTE_APROBACION_POR_OLVIDO -> "dot-pill-warning";
+                    case RECHAZADO, EXPIRADO -> "dot-pill-danger";
+                    case FUERA, CERRADA_POR_SISTEMA_SALIDA_OLVIDADA -> "dot-pill-neutral";
+                };
+                Label pill = new Label("● " + v.estado().nombreEnCatalogo());
+                pill.getStyleClass().addAll("dot-pill", claseDot);
+                pill.setMinWidth(Region.USE_PREF_SIZE);
+
+                HBox colEstado = new HBox(pill);
+                colEstado.setAlignment(Pos.CENTER_LEFT);
+                colEstado.setMinWidth(180);
+                colEstado.setPrefWidth(180);
+
+                HBox fila = new HBox(12, colPersona, colDet, colFecha, colEstado);
+                fila.getStyleClass().add("clean-list-row");
+                if (permisos.contains("consultar_persona") && permisos.contains("consultar_visita")) {
+                    fila.setStyle("-fx-cursor: hand;");
+                    fila.setOnMouseClicked(e -> mostrarHistorialPersonaAsync(v.persona()));
+                }
+                filas.getChildren().add(fila);
+            }
+        }
+
+        VBox card = new VBox(10, cabecera, colHead, filas);
+        card.getStyleClass().add("surface-card");
+        return card;
+    }
+
+    private Node crearBarraFavoritosCompacta() {
+        try {
+            PreferenciasAprendizaje prefs = preferenciasAprendizaje();
+            List<Integer> favoritos = prefs.favoritos(actor.id()).stream()
+                    .filter(opcionesMenu::containsKey).limit(5).toList();
+            if (favoritos.isEmpty()) {
+                return null;
+            }
+            FlowPane chips = new FlowPane(8, 6);
+            for (int fav : favoritos) {
+                String etiqueta = "★ " + CatalogoOperacionesSica.etiquetaCorta(fav, opcionesMenu.get(fav));
+                Button btn = crearAccionRapida(etiqueta, fav);
+                btn.setTooltip(new Tooltip("Favorito · " + opcionesMenu.get(fav)));
+                chips.getChildren().add(btn);
+            }
+            Label lbl = new Label("Accesos fijados");
+            lbl.getStyleClass().add("panel-subtitle");
+            lbl.setMinWidth(Region.USE_PREF_SIZE);
+            HBox fila = new HBox(12, lbl, chips);
+            fila.setAlignment(Pos.CENTER_LEFT);
+            fila.getStyleClass().add("quick-actions");
+            return fila;
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException ignored) {
+            return null;
+        }
     }
 
     void informarEspacioElegido(EspacioTrabajo elegido) {
@@ -3013,28 +4947,24 @@ final class DashboardView extends BorderPane {
     }
 
     private Node crearAgendaFuncionario(DatosInicio datos) {
-        if (!opcionesMenu.containsKey(2) && !opcionesMenu.containsKey(4)) {
+        if (!opcionesMenu.containsKey(2)) {
             return null;
         }
-        FlowPane acciones = new FlowPane(8, 8);
-        agregarAtajo(acciones, "Prerregistrar invitado", 3, "action-visitor");
-        agregarAtajo(acciones, "Bandeja asignada (" + datos.misPendientes().size() + ")", 4, "action-approve");
-        VBox agenda = new VBox(8, acciones);
-        agenda.getStyleClass().add("quick-actions");
-        if (opcionesMenu.containsKey(2)) {
-            LocalDateTime ahora = LocalDateTime.now();
-            List<Visita> proximas = datos.visitas().stream()
-                    .filter(v -> v.funcionarioAnfitrion() != null && actor.id().equals(v.funcionarioAnfitrion().id()))
-                    .filter(v -> v.estado() == Visita.EstadoVisita.APROBADO && !v.fechaVisitaProgramada().isBefore(ahora))
-                    .sorted(Comparator.comparing(Visita::fechaVisitaProgramada)).limit(3).toList();
-            Label titulo = new Label("Próximas visitas a tu cargo");
-            titulo.getStyleClass().add("section-title");
-            agenda.getChildren().addFirst(titulo);
-            if (proximas.isEmpty()) {
-                agenda.getChildren().add(new Label("No tienes visitas aprobadas próximas."));
-            } else {
-                proximas.stream().map(this::crearFilaVisita).forEach(agenda.getChildren()::add);
-            }
+        LocalDateTime ahora = LocalDateTime.now();
+        List<Visita> proximas = datos.visitas().stream()
+                .filter(v -> v.funcionarioAnfitrion() != null && actor.id().equals(v.funcionarioAnfitrion().id()))
+                .filter(v -> v.estado() == Visita.EstadoVisita.APROBADO && !v.fechaVisitaProgramada().isBefore(ahora))
+                .sorted(Comparator.comparing(Visita::fechaVisitaProgramada)).limit(4).toList();
+        Label titulo = new Label("Próximas visitas programadas a tu cargo");
+        titulo.getStyleClass().add("section-title");
+        VBox agenda = new VBox(8, titulo);
+        agenda.getStyleClass().add("data-panel");
+        if (proximas.isEmpty()) {
+            Label vacio = new Label("No tienes visitas aprobadas próximas.");
+            vacio.getStyleClass().add("panel-subtitle");
+            agenda.getChildren().add(vacio);
+        } else {
+            proximas.stream().map(this::crearFilaVisita).forEach(agenda.getChildren()::add);
         }
         return agenda;
     }
@@ -3179,6 +5109,7 @@ final class DashboardView extends BorderPane {
                 actor,
                 configuracionVisual,
                 nueva -> {
+                    boolean cambioTema = configuracionVisual.tema() != nueva.tema();
                     configuracionVisual = nueva;
                     TemaSica.aplicar(this, configuracionVisual);
                     try {
@@ -3187,14 +5118,21 @@ final class DashboardView extends BorderPane {
                         mostrarNotificacionInformativa(
                                 "Preferencias aplicadas en esta sesión (no se pudieron guardar localmente).");
                     }
+                    if (cambioTema && opcionEnCurso == 0) {
+                        mostrarInicioAsync();
+                    }
                 },
                 () -> {
+                    boolean cambioTema = configuracionVisual.tema() != ConfiguracionVisual.POR_DEFECTO.tema();
                     configuracionVisual = ConfiguracionVisual.POR_DEFECTO;
                     TemaSica.aplicar(this, configuracionVisual);
                     try {
                         preferenciasAprendizaje().restaurarConfiguracionVisual(actor.id());
                     } catch (IllegalArgumentException | IllegalStateException | SecurityException ignored) {
                         // Restauración en memoria ya aplicada.
+                    }
+                    if (cambioTema && opcionEnCurso == 0) {
+                        mostrarInicioAsync();
                     }
                 });
     }
@@ -3331,6 +5269,104 @@ final class DashboardView extends BorderPane {
         });
     }
 
+    private void mostrarNotificacionSolicitudPendiente(Visita visita) {
+        if (visita == null || visita.id() == null) {
+            return;
+        }
+        Platform.runLater(() -> {
+            if (!sesionActiva) {
+                return;
+            }
+            String resumen = "Solicitud #" + visita.id() + " de " + visita.persona().nombre()
+                    + " (" + visita.estado().nombreEnCatalogo() + ")";
+            Runnable abrir = () -> abrirSolicitudDirectaAsync(visita.id(), () -> {
+                if (opcionEnCurso == 0) {
+                    mostrarInicioAsync();
+                } else if (opcionEnCurso == 4) {
+                    cargarVisitasAsync("Solicitudes pendientes", 4, TODAS_VISITAS, null);
+                }
+            });
+            agregarAvisoConAccion(SeveridadNotificacion.OPERATIVA, resumen, "Revisar solicitud #" + visita.id(), abrir);
+            mostrarBanner(SeveridadNotificacion.OPERATIVA, resumen + " requiere tu decisión.", "Revisar solicitud", abrir, 0);
+        });
+    }
+
+    private void abrirSolicitudDirectaAsync(int visitaId, Runnable alFinalizar) {
+        cargarDatosParaDialogo("Cargando detalle de solicitud #" + visitaId + "…",
+                () -> {
+                    ContextoVisita ctx = servicios.visitas().consultarContexto(actor, visitaId);
+                    List<Visita> historialPersona = servicios.visitas().buscarPorPersona(actor, ctx.visita().persona().id());
+                    return new Object[]{ctx, historialPersona};
+                },
+                datos -> {
+                    ContextoVisita ctx = (ContextoVisita) datos[0];
+                    @SuppressWarnings("unchecked")
+                    List<Visita> historial = (List<Visita>) datos[1];
+                    Visita v = ctx.visita();
+                    Persona p = v.persona();
+
+                    Dialog<Void> dialogo = new Dialog<>();
+                    decorarDialogo(dialogo);
+                    dialogo.setTitle("Revisar solicitud #" + v.id());
+                    dialogo.setHeaderText(null);
+                    dialogo.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+
+                    HBox cab = new HBox(14, AvataresSica.crearAvatar(p, 76));
+                    cab.setAlignment(Pos.CENTER_LEFT);
+                    Label nom = new Label(p.nombre());
+                    nom.getStyleClass().add("entity-hero-title");
+                    Label sub = new Label("Doc. " + p.documentoIdentidad() + " · " + tipoPersona(p)
+                            + " · " + nombreEmpresa(p.empresa()));
+                    sub.getStyleClass().add("card-subtitle-clean");
+                    Label est = new Label("● " + v.estado().nombreEnCatalogo());
+                    est.getStyleClass().addAll("dot-pill", "dot-pill-warning");
+                    VBox info = new VBox(4, nom, sub, est);
+                    HBox.setHgrow(info, Priority.ALWAYS);
+                    cab.getChildren().add(info);
+
+                    VBox fichaDatos = new VBox(6,
+                            new Label("Programada: " + formatearFechaVisita(v.fechaVisitaProgramada())),
+                            new Label("Anfitrión: " + nombreUsuarioVisita(v.funcionarioAnfitrion())),
+                            new Label("Vehículo: " + valorVisible(v.vehiculoPlaca())),
+                            new Label("Historial autorizado en SICA: " + historial.size() + " visita(s) registrada(s)"));
+                    fichaDatos.getStyleClass().add("surface-card");
+
+                    HBox acciones = new HBox(10);
+                    acciones.setAlignment(Pos.CENTER_LEFT);
+                    if (ctx.acciones().contains(AccionVisita.APROBAR)) {
+                        Button btnAprobar = new Button("Aprobar solicitud");
+                        btnAprobar.getStyleClass().add("btn-primary-cta");
+                        btnAprobar.setOnAction(ev -> {
+                            dialogo.close();
+                            confirmarYDecidirSolicitud(v, true, alFinalizar);
+                        });
+                        acciones.getChildren().add(btnAprobar);
+                    }
+                    if (ctx.acciones().contains(AccionVisita.RECHAZAR)) {
+                        Button btnRechazar = new Button("Rechazar solicitud");
+                        btnRechazar.getStyleClass().add("action-reject");
+                        btnRechazar.setOnAction(ev -> {
+                            dialogo.close();
+                            confirmarYDecidirSolicitud(v, false, alFinalizar);
+                        });
+                        acciones.getChildren().add(btnRechazar);
+                    }
+                    if (permisos.contains("consultar_persona") && permisos.contains("consultar_visita")) {
+                        Button btnExp = crearBotonSecundario("Abrir expediente", () -> {
+                            dialogo.close();
+                            mostrarHistorialPersonaAsync(p);
+                        });
+                        acciones.getChildren().add(btnExp);
+                    }
+
+                    VBox cuerpo = new VBox(12, cab, fichaDatos, acciones);
+                    cuerpo.setPrefWidth(540);
+                    cuerpo.getStyleClass().add("dialog-fields");
+                    dialogo.getDialogPane().setContent(cuerpo);
+                    dialogo.showAndWait();
+                });
+    }
+
     private void mostrarNotificacionCritica(String texto, Runnable reintentar) {
         if (!sesionActiva) {
             return;
@@ -3414,6 +5450,11 @@ final class DashboardView extends BorderPane {
     }
 
     private void agregarAviso(SeveridadNotificacion severidad, String texto) {
+        agregarAvisoConAccion(severidad, texto, null, null);
+    }
+
+    private void agregarAvisoConAccion(
+            SeveridadNotificacion severidad, String texto, String textoAccion, Runnable accion) {
         if (avisosSinLeer == 0 && avisos.getItems().size() == 1 && "Avisos".equals(avisos.getText())) {
             avisos.getItems().clear();
             MenuItem marcarLeidos = new MenuItem("Marcar avisos como vistos (solo lectura visual)");
@@ -3423,17 +5464,89 @@ final class DashboardView extends BorderPane {
             });
             avisos.getItems().addAll(new SeparatorMenuItem(), marcarLeidos);
         }
-        Label entrada = new Label("[" + severidad.etiqueta + "] "
-                + LocalDateTime.now().format(FECHA_HORA) + " · " + texto);
-        entrada.setWrapText(true);
-        entrada.setMaxWidth(330);
-        entrada.getStyleClass().add("session-notice");
-        avisos.getItems().addFirst(new CustomMenuItem(entrada, false));
+        String etiqueta = "[" + severidad.etiqueta + "] "
+                + LocalDateTime.now().format(FECHA_HORA) + " · " + texto;
+        if (accion != null) {
+            MenuItem itemAccion = new MenuItem(etiqueta + (textoAccion == null ? "" : " → " + textoAccion));
+            itemAccion.setOnAction(e -> accion.run());
+            avisos.getItems().addFirst(itemAccion);
+        } else {
+            Label entrada = new Label(etiqueta);
+            entrada.setWrapText(true);
+            entrada.setMaxWidth(330);
+            entrada.getStyleClass().add("session-notice");
+            avisos.getItems().addFirst(new CustomMenuItem(entrada, false));
+        }
         while (avisos.getItems().size() > 12) {
             avisos.getItems().remove(avisos.getItems().size() - 3);
         }
         avisosSinLeer++;
         avisos.setText("Avisos (" + avisosSinLeer + ")");
+    }
+
+    private Node crearBandejaOperativaInicio(List<BandejaTrabajoService.ElementoBandeja> elementos) {
+        if (elementos == null || elementos.isEmpty()) {
+            return null;
+        }
+        Label tit = new Label("Bandeja operativa prioritaria (" + elementos.size() + ")");
+        tit.getStyleClass().add("card-title-clean");
+        Label sub = new Label("Elementos reales que requieren atención, seguimiento o revisión en tu rol.");
+        sub.getStyleClass().add("card-subtitle-clean");
+        Button abrirCentro = crearBotonSecundario("Ver bandeja completa →", this::mostrarCentroInteligencia);
+        HBox head = new HBox(12, new VBox(2, tit, sub), new Region(), abrirCentro);
+        HBox.setHgrow(head.getChildren().get(1), Priority.ALWAYS);
+        head.setAlignment(Pos.CENTER_LEFT);
+
+        VBox filas = new VBox(6);
+        elementos.stream().limit(4).forEach(el -> {
+            String dot = switch (el.prioridad()) {
+                case ALTA -> "dot-pill-danger";
+                case MEDIA -> "dot-pill-warning";
+                case NORMAL -> "dot-pill-info";
+            };
+            String etiquetaTipo = switch (el.tipo()) {
+                case SOLICITUD_PENDIENTE -> "Solicitud pendiente";
+                case ALERTA_PERMANENCIA -> "Permanencia prolongada";
+                case VISITA_PROXIMA -> "Visita próxima";
+                case INCIDENTE_RECIENTE -> "Incidente reciente";
+                case INGRESO_ABIERTO_RELEVO -> "Ingreso abierto";
+            };
+            Label badge = new Label("● " + etiquetaTipo);
+            badge.getStyleClass().addAll("dot-pill", dot);
+            badge.setMinWidth(Region.USE_PREF_SIZE);
+            Label t = new Label(el.titulo());
+            t.getStyleClass().add("table-person-name");
+            Label d = new Label(el.detalle());
+            d.getStyleClass().add("card-subtitle-clean");
+            d.setWrapText(true);
+            VBox tx = new VBox(2, t, d);
+            HBox.setHgrow(tx, Priority.ALWAYS);
+
+            HBox row = new HBox(10, badge, tx);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.getStyleClass().add("clean-list-row");
+
+            Runnable ir = switch (el.tipo()) {
+                case SOLICITUD_PENDIENTE -> el.registroId() != null && permisos.contains("aprobar_visita")
+                        ? () -> abrirSolicitudDirectaAsync(el.registroId(), this::mostrarInicioAsync)
+                        : () -> navegar(4);
+                case ALERTA_PERMANENCIA, INGRESO_ABIERTO_RELEVO -> permisos.contains("consultar_visita")
+                        ? this::mostrarCentroEmergenciasAsync : null;
+                case INCIDENTE_RECIENTE -> el.registroId() != null && permisos.contains("consultar_incidente")
+                        ? () -> cargarIncidentesAsync(el.registroId()) : null;
+                case VISITA_PROXIMA -> permisos.contains("consultar_visita")
+                        ? () -> cargarVisitasAsync("Visitas", 2, TODAS_VISITAS, el.registroId()) : null;
+            };
+            if (ir != null) {
+                Button btnIr = crearBotonSecundario("Abrir", ir);
+                row.getChildren().add(btnIr);
+            }
+            filas.getChildren().add(row);
+        });
+
+        VBox card = new VBox(10, head, filas);
+        card.getStyleClass().add("surface-card");
+        return card;
     }
 
     // =========================================================================
@@ -3451,7 +5564,12 @@ final class DashboardView extends BorderPane {
         verificar.getStyleClass().addAll("quick-action-button", "action-entry");
         verificar.disableProperty().bind(Bindings.createBooleanBinding(
                 () -> documento.getText().isBlank(), documento.textProperty()));
-        verificar.setOnAction(event -> verificarEntradaAsync(documento.getText().strip()));
+        if (canOpenPorteriaDirectly()) {
+            verificar.setOnAction(event -> mostrarPorteriaInteligenteAsync(documento.getText().strip()));
+        } else {
+            verificar.setOnAction(event -> verificarEntradaAsync(documento.getText().strip()));
+        }
+        documento.setPromptText("Documento, carné o código QR (Enter para identificar)");
         documento.setOnAction(event -> verificar.fire());
         FlowPane campos = new FlowPane(8, 8, documento, verificar);
         campos.getStyleClass().add("visit-filters");
@@ -3865,15 +5983,33 @@ final class DashboardView extends BorderPane {
     }
 
     private void mostrarObjeto(String titulo, Object objeto) {
-        String resumen = switch (objeto) {
-            case Visita visita -> detalleVisita(visita);
-            case Persona persona -> detallePersona(persona);
-            case Incidente incidente -> detalleIncidente(incidente);
-            case Empresa empresa -> detalleEmpresa(empresa);
-            case Usuario usuario -> detalleUsuario(usuario);
-            default -> "Operación completada.";
+        solicitudMostrada = null;
+        accionesResultado.getChildren().clear();
+        mostrarEntornoOperativo();
+        tituloVista.setText(titulo);
+        subtituloVista.setText("Resultado de la operación");
+        Node ficha = switch (objeto) {
+            case Visita visita -> FichasDetalleSica.fichaVisita(
+                    visita,
+                    servicios.credencialesQr(),
+                    permisos.contains("consultar_persona") && permisos.contains("consultar_visita")
+                            ? () -> mostrarHistorialPersonaAsync(visita.persona()) : null,
+                    () -> CentroIdentificacionView.mostrarCredencialQrVisita(
+                            stage, configuracionVisual, visita, servicios.credencialesQr()));
+            case Persona persona -> FichasDetalleSica.fichaPersona(
+                    persona,
+                    permisos.contains("consultar_visita") ? () -> mostrarHistorialPersonaAsync(persona) : null,
+                    () -> PlantillasCredencialesView.mostrarVistaImpresionCarne(stage, configuracionVisual, persona));
+            case Incidente incidente -> FichasDetalleSica.fichaIncidente(
+                    incidente,
+                    permisos.contains("consultar_persona") && permisos.contains("consultar_visita")
+                            ? () -> mostrarHistorialPersonaAsync(incidente.visita().persona()) : null);
+            case Empresa empresa -> FichasDetalleSica.fichaEmpresa(empresa, null);
+            case Usuario usuario -> FichasDetalleSica.fichaUsuario(usuario, Set.of(), null);
+            default -> FichasDetalleSica.fichaTextoEstructurado(titulo, "Operación completada.");
         };
-        mostrarTexto(titulo, resumen);
+        contenedorResultado.getChildren().setAll(ficha);
+        contenido.getChildren().setAll(tarjetaResultado);
         if (objeto instanceof Visita visita && visita.estado() == Visita.EstadoVisita.APROBADO) {
             Button btnQr = crearBotonSecundario("Ver credencial QR", () ->
                     CentroIdentificacionView.mostrarCredencialQrVisita(
@@ -3892,8 +6028,8 @@ final class DashboardView extends BorderPane {
         mostrarEntornoOperativo();
         tituloVista.setText(titulo);
         subtituloVista.setText("Resultado de la operación");
-        resultados.setText(texto);
-        resultados.positionCaret(0);
+        contenedorResultado.getChildren().setAll(
+                FichasDetalleSica.fichaTextoEstructurado(null, texto));
         contenido.getChildren().setAll(tarjetaResultado);
     }
 
@@ -3914,13 +6050,19 @@ final class DashboardView extends BorderPane {
     }
 
     private void mostrarError(String texto) {
+        mostrarMensajeClaro(MensajesSica.clasificar(
+                new IllegalStateException(texto == null ? "No se pudo completar la operación." : texto),
+                null));
+    }
+
+    private void mostrarMensajeClaro(MensajesSica.MensajeClaro claro) {
         Alert alerta = new Alert(Alert.AlertType.ERROR);
         decorarDialogo(alerta);
         alerta.getDialogPane().getStyleClass().add("dialog-error");
-        alerta.setTitle("Operación no completada");
-        alerta.setHeaderText("No se pudo completar la operación");
+        alerta.setTitle(claro.categoria().etiqueta);
+        alerta.setHeaderText(claro.titulo());
         alerta.setGraphic(null);
-        alerta.setContentText(texto);
+        alerta.setContentText(claro.textoCompleto());
         alerta.showAndWait();
     }
 
@@ -3955,13 +6097,20 @@ final class DashboardView extends BorderPane {
 
     private void finalizarSesion() {
         sesionActiva = false;
+        detenerMonitoreoActivo();
         generacionVista.incrementAndGet();
         if (escenaAtajos != null) {
             escenaAtajos.getAccelerators().remove(ATAJO_BUSQUEDA);
+            escenaAtajos.getAccelerators().remove(ATAJO_COMANDOS);
             escenaAtajos.getAccelerators().remove(ATAJO_PANTALLA_COMPLETA);
+            escenaAtajos.getAccelerators().remove(ATAJO_VOLVER);
+            escenaAtajos.getAccelerators().remove(ATAJO_ACTUALIZAR);
+            escenaAtajos.getAccelerators().remove(ATAJO_PORTERIA);
             escenaAtajos = null;
         }
         detenerPausaNotificacion();
+        simuladorControlado.detener();
+        programadorTareas.close();
         notificador.close();
     }
 

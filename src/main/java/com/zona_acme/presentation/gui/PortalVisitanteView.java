@@ -37,6 +37,7 @@ final class PortalVisitanteView {
 
     private final ConsultaVisitanteService servicio;
     private final Runnable onRegresar;
+    private final Runnable onAbrirQuiosco;
     private final VBox raiz;
     private final TextField campoDocumento;
     private final TextField campoQr;
@@ -46,8 +47,13 @@ final class PortalVisitanteView {
     private final StackPane contenedorResultado;
 
     PortalVisitanteView(ConsultaVisitanteService servicio, Runnable onRegresar) {
+        this(servicio, onRegresar, null);
+    }
+
+    PortalVisitanteView(ConsultaVisitanteService servicio, Runnable onRegresar, Runnable onAbrirQuiosco) {
         this.servicio = Objects.requireNonNull(servicio, "ConsultaVisitanteService es obligatorio.");
         this.onRegresar = onRegresar == null ? () -> {} : onRegresar;
+        this.onAbrirQuiosco = onAbrirQuiosco;
 
         this.campoDocumento = new TextField();
         this.campoQr = new TextField();
@@ -98,7 +104,9 @@ final class PortalVisitanteView {
         String textoMensaje = (mensajeServicio == null || mensajeServicio.isBlank())
                 ? visual.mensajePorDefecto()
                 : mensajeServicio;
-        contenedorResultado.getChildren().setAll(construirTarjetaResultado(visual, textoMensaje));
+        Node tarjeta = construirTarjetaResultado(visual, textoMensaje);
+        contenedorResultado.getChildren().setAll(tarjeta);
+        AnimacionesSica.aparecerPanel(tarjeta, true);
     }
 
     TextField campoDocumento() {
@@ -110,18 +118,18 @@ final class PortalVisitanteView {
     }
 
     private VBox construirVista() {
-        VBox pagina = new VBox(16);
-        pagina.getStyleClass().add("dashboard-root");
-        pagina.setPadding(new Insets(20, 26, 24, 26));
+        VBox pagina = new VBox(18);
+        pagina.getStyleClass().addAll("dashboard-root", "envoy-root");
+        pagina.setPadding(new Insets(24, 30, 28, 30));
         pagina.setAlignment(Pos.TOP_CENTER);
 
-        // Encabezado con botón regresar
+        // Encabezado minimalista Envoy
         HBox barraSuperior = new HBox(12);
         barraSuperior.setAlignment(Pos.CENTER_LEFT);
         barraSuperior.setMaxWidth(1040);
 
         Button btnRegresar = new Button("← Regresar");
-        btnRegresar.getStyleClass().add("quick-action-button");
+        btnRegresar.getStyleClass().add("top-ghost-btn");
         btnRegresar.setOnAction(e -> {
             limpiar();
             onRegresar.run();
@@ -130,27 +138,38 @@ final class PortalVisitanteView {
         Region separador = new Region();
         HBox.setHgrow(separador, Priority.ALWAYS);
 
-        Label insigniaAcceso = new Label("Consulta sin inicio de sesión · Privacidad protegida");
-        insigniaAcceso.getStyleClass().addAll("status-chip", "status-info");
+        Label insigniaAcceso = new Label("● Consulta pública · Privacidad protegida");
+        insigniaAcceso.getStyleClass().addAll("dot-pill", "dot-pill-info");
 
         barraSuperior.getChildren().addAll(btnRegresar, separador, insigniaAcceso);
+        if (onAbrirQuiosco != null) {
+            Button btnQuiosco = new Button("Modo Quiosco");
+            btnQuiosco.getStyleClass().add("top-ghost-btn");
+            btnQuiosco.setOnAction(e -> {
+                limpiar();
+                onAbrirQuiosco.run();
+            });
+            barraSuperior.getChildren().add(btnQuiosco);
+        }
 
-        // Tarjeta hero institucional (sin marcas comerciales)
-        HBox hero = new HBox(16);
-        hero.getStyleClass().add("expediente-header");
+        // Bienvenida minimalista de autoservicio
+        HBox hero = new HBox(18);
+        hero.getStyleClass().add("envoy-card");
         hero.setAlignment(Pos.CENTER_LEFT);
         hero.setMaxWidth(1040);
 
         StackPane escudo = crearEscudoInstitucional();
-        VBox textosHero = new VBox(4);
-        Label titulo = new Label("Portal de Consulta para Visitantes");
-        titulo.getStyleClass().add("section-title");
+        VBox textosHero = new VBox(6);
+        Label pasosVis = new Label("1. Bienvenida   ·   2. Consulta   ·   3. Verificación   ·   4. Instrucciones");
+        pasosVis.getStyleClass().add("role-hero-eyebrow");
+        Label titulo = new Label("Bienvenido al Portal de Visitantes");
+        titulo.getStyleClass().add("page-header-title");
         Label subtitulo = new Label(
                 "Verifica el estado de tu autorización antes de presentarte en portería. "
                         + "Esta consulta es informativa y no registra ingresos automáticamente.");
-        subtitulo.getStyleClass().add("panel-subtitle");
+        subtitulo.getStyleClass().add("page-header-sub");
         subtitulo.setWrapText(true);
-        textosHero.getChildren().addAll(titulo, subtitulo);
+        textosHero.getChildren().addAll(pasosVis, titulo, subtitulo);
         HBox.setHgrow(textosHero, Priority.ALWAYS);
         hero.getChildren().addAll(escudo, textosHero);
 

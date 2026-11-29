@@ -3,14 +3,20 @@ package com.zona_acme.presentation.gui;
 import com.zona_acme.application.AutenticacionService;
 import com.zona_acme.application.CredencialesDemostracion;
 import com.zona_acme.domain.entity.Usuario;
+import com.zona_acme.domain.entity.UsuarioReferencia;
 import com.zona_acme.infrastructure.persistence.PersistenciaException;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.Separator;
 import javafx.scene.control.TextField;
@@ -40,6 +46,7 @@ final class LoginView extends VBox {
     private final Button ingresar = new Button("Iniciar sesión");
     private final ToggleButton mostrarContrasena = new ToggleButton("Mostrar");
     private Task<Usuario> intentoEnCurso;
+    private Task<?> consultaDemo;
 
     LoginView(AutenticacionService autenticacion, CredencialesDemostracion credencialesDemo,
             BiConsumer<Usuario, EspacioTrabajo> alAutenticar, Runnable abrirVisitantes) {
@@ -121,8 +128,62 @@ final class LoginView extends VBox {
         Label rolInfo = new Label("Las opciones disponibles dependen del rol de tu cuenta.");
         rolInfo.getStyleClass().add("login-help");
         rolInfo.setWrapText(true);
+
+        // Selector de múltiples cuentas activas en modo demostración (AutenticacionService)
+        ComboBox<UsuarioReferencia> selectorCuentaDemo = new ComboBox<>();
+        selectorCuentaDemo.setMaxWidth(Double.MAX_VALUE);
+        selectorCuentaDemo.setCellFactory(lv -> new ListCell<>() {
+            @Override
+            protected void updateItem(UsuarioReferencia u, boolean empty) {
+                super.updateItem(u, empty);
+                setText(empty || u == null ? null : u.nombre() + " · " + u.email());
+            }
+        });
+        selectorCuentaDemo.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(UsuarioReferencia u, boolean empty) {
+                super.updateItem(u, empty);
+                setText(empty || u == null ? null : u.nombre() + " (" + u.email() + ")");
+            }
+        });
+        Label lblCuentaDemo = new Label("Cuenta de demostración activa");
+        lblCuentaDemo.getStyleClass().add("login-field-label");
+        VBox cajaCuentasDemo = new VBox(6, lblCuentaDemo, selectorCuentaDemo);
+        cajaCuentasDemo.setVisible(false);
+        cajaCuentasDemo.managedProperty().bind(cajaCuentasDemo.visibleProperty());
+
+        AtomicLong generacionDemo = new AtomicLong();
+        selectorCuentaDemo.setOnAction(ev -> {
+            UsuarioReferencia elegida = selectorCuentaDemo.getValue();
+            EspacioTrabajo esp = espacioSeleccionado;
+            if (elegida == null || esp == null || esp.rol == null) {
+                return;
+            }
+            AccesoRapidoDemo.limpiarCampos(correo, contrasena);
+            long ticket = generacionDemo.incrementAndGet();
+            Task<Optional<CredencialesDemostracion.Credencial>> tarea = new Task<>() {
+                @Override
+                protected Optional<CredencialesDemostracion.Credencial> call() {
+                    return autenticacion.precargarDemostracion(credencialesDemo, esp.rol, elegida.email());
+                }
+            };
+            tarea.setOnSucceeded(e -> {
+                if (ticket != generacionDemo.get() || espacioSeleccionado != esp) {
+                    return;
+                }
+                tarea.getValue().ifPresentOrElse(
+                        cred -> {
+                            correo.setText(cred.email());
+                            contrasena.setText(cred.contrasena());
+                        },
+                        () -> AccesoRapidoDemo.limpiarCampos(correo, contrasena));
+            });
+            iniciarConsultaDemo(tarea, "sica-login-precarga-demo");
+        });
+
         VBox campos = new VBox(13,
                 rolInfo,
+                cajaCuentasDemo,
                 new VBox(6, etiquetaCorreo, correo),
                 new VBox(6, etiquetaContrasena, filaContrasena),
                 ingresar,
@@ -164,15 +225,42 @@ final class LoginView extends VBox {
                     return;
                 }
                 mostrarContrasena.setSelected(false);
+                cajaCuentasDemo.setVisible(false);
+                selectorCuentaDemo.getItems().clear();
                 AccesoRapidoDemo.aplicarPrecarga(espacio, credencialesDemo, correo, contrasena);
                 espacioSeleccionado = espacio;
                 encabezado.setText(espacio.titulo);
                 ayuda.setText("Inicia sesión para continuar");
                 selector.setVisible(false);
                 campos.setVisible(true);
+                AnimacionesSica.aparecerPanel(campos, true);
                 ingresar.setDefaultButton(true);
                 tarjeta.setMaxWidth(490);
                 correo.requestFocus();
+                if (espacio.rol != null && AccesoRapidoDemo.modoDemoActivo(credencialesDemo)) {
+                    long ticket = generacionDemo.incrementAndGet();
+                    Task<List<UsuarioReferencia>> cargarCuentas = new Task<>() {
+                        @Override
+                        protected List<UsuarioReferencia> call() {
+                            return autenticacion.cuentasDemostracion(credencialesDemo, espacio.rol);
+                        }
+                    };
+                    cargarCuentas.setOnSucceeded(e -> {
+                        if (ticket != generacionDemo.get() || espacioSeleccionado != espacio) {
+                            return;
+                        }
+                        List<UsuarioReferencia> lista = cargarCuentas.getValue();
+                        if (lista.size() > 1) {
+                            selectorCuentaDemo.getItems().setAll(lista);
+                            lista.stream()
+                                    .filter(u -> u.email().equalsIgnoreCase(correo.getText()))
+                                    .findFirst()
+                                    .ifPresent(selectorCuentaDemo::setValue);
+                            cajaCuentasDemo.setVisible(true);
+                        }
+                    });
+                    iniciarConsultaDemo(cargarCuentas, "sica-login-cuentas-demo");
+                }
             });
             if (espacio == EspacioTrabajo.VISITANTES) {
                 selector.add(opcion, 0, indice / 2, 2, 1);
@@ -187,6 +275,10 @@ final class LoginView extends VBox {
         volver.visibleProperty().bind(selector.visibleProperty().not());
         volver.managedProperty().bind(volver.visibleProperty());
         volver.setOnAction(event -> {
+            generacionDemo.incrementAndGet();
+            cancelarConsultaDemo();
+            cajaCuentasDemo.setVisible(false);
+            selectorCuentaDemo.getItems().clear();
             campos.setVisible(false);
             ingresar.setDefaultButton(false);
             selector.setVisible(true);
@@ -208,6 +300,32 @@ final class LoginView extends VBox {
         tarjeta.setMaxWidth(650);
         tarjeta.getChildren().addAll(cabecera, separadorFormulario, selector, campos, pie);
         getChildren().add(tarjeta);
+        sceneProperty().addListener((obs, anterior, actual) -> {
+            if (anterior != null && actual == null) {
+                generacionDemo.incrementAndGet();
+                cancelarConsultaDemo();
+                if (intentoEnCurso != null) {
+                    intentoEnCurso.cancel();
+                    intentoEnCurso = null;
+                }
+                AccesoRapidoDemo.limpiarCampos(correo, contrasena);
+            }
+        });
+    }
+
+    private void iniciarConsultaDemo(Task<?> tarea, String nombre) {
+        cancelarConsultaDemo();
+        consultaDemo = tarea;
+        Thread hilo = new Thread(tarea, nombre);
+        hilo.setDaemon(true);
+        hilo.start();
+    }
+
+    private void cancelarConsultaDemo() {
+        if (consultaDemo != null) {
+            consultaDemo.cancel();
+            consultaDemo = null;
+        }
     }
 
     private Path crearEscudo() {

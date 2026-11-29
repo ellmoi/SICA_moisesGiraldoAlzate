@@ -12,8 +12,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class ConsultaVisitanteServiceTest {
@@ -66,6 +73,47 @@ class ConsultaVisitanteServiceTest {
         assertEquals(PROGRAMADA, futura.consultar("123456", token()));
         assertEquals(ACCESO_RESTRINGIDO, restringida.consultar("123456", token()));
         assertThrows(PersistenciaException.class, () -> desconectada.consultar("123456", token()));
+    }
+
+    @Test
+    void limitaIntentosConcurrentesSinDejarPasarMasDeOchoConsultas() throws Exception {
+        var servicio = new ConsultaVisitanteService((id, documento) ->
+                id == 42 && "123456".equals(documento)
+                        ? Optional.of(new SituacionVisita(
+                                EstadoVisita.APROBADO, ahora, false, true))
+                        : Optional.empty(),
+                qr,
+                reloj);
+        String token = token();
+        CountDownLatch inicio = new CountDownLatch(1);
+        ExecutorService ejecutor = Executors.newFixedThreadPool(20);
+        try {
+            List<Future<ConsultaVisitanteService.Resultado>> tareas = new ArrayList<>();
+            for (int indice = 0; indice < 20; indice++) {
+                tareas.add(ejecutor.submit(() -> {
+                    inicio.await();
+                    return servicio.consultar("123456", token);
+                }));
+            }
+            inicio.countDown();
+
+            long aprobadas = 0;
+            long agotadas = 0;
+            for (Future<ConsultaVisitanteService.Resultado> tarea : tareas) {
+                var resultado = tarea.get(5, TimeUnit.SECONDS);
+                if (resultado == ConsultaVisitanteService.Resultado.APROBADA) {
+                    aprobadas++;
+                } else if (resultado == ConsultaVisitanteService.Resultado.INTENTOS_AGOTADOS) {
+                    agotadas++;
+                }
+            }
+
+            assertEquals(8, aprobadas);
+            assertEquals(12, agotadas);
+        } finally {
+            ejecutor.shutdownNow();
+            assertTrue(ejecutor.awaitTermination(5, TimeUnit.SECONDS));
+        }
     }
 
     private String token() {

@@ -9,6 +9,8 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
+import com.zona_acme.domain.repository.DocumentoPersonaDuplicadoException;
 
 /** Gestiona las fichas de personas y valida los cambios del estado de acceso. */
 public final class PersonaService {
@@ -46,6 +48,41 @@ public final class PersonaService {
         return personaRepository.guardarConAuditoria(
                 persona,
                 List.of(crearEventoAuditoria(actor, "CREACION_PERSONA", persona)));
+    }
+
+    /** Conserva la ficha existente y solicita datos nuevos solo si el documento no está registrado. */
+    public Persona resolverInvitadoParaVisita(Usuario actor, String documento, Supplier<Persona> fichaNueva) {
+        autorizacionService.exigirPermiso(actor, "registrar_visita");
+        autorizacionService.exigirPermiso(actor, "consultar_persona");
+        if (documento == null || documento.isBlank()) {
+            throw new IllegalArgumentException("El documento de identidad es obligatorio.");
+        }
+        String clave = documento.trim();
+        return personaRepository.buscarPorDocumentoIdentidad(clave)
+                .map(PersonaService::validarInvitadoParaVisita)
+                .orElseGet(() -> {
+                    Persona nueva = validarInvitadoParaVisita(Objects.requireNonNull(fichaNueva.get()));
+                    if (!clave.equals(nueva.documentoIdentidad())) {
+                        throw new IllegalArgumentException("La ficha nueva debe usar el documento consultado.");
+                    }
+                    try {
+                        return crear(actor, nueva);
+                    } catch (DocumentoPersonaDuplicadoException conflicto) {
+                        return personaRepository.buscarPorDocumentoIdentidad(clave)
+                                .map(PersonaService::validarInvitadoParaVisita)
+                                .orElseThrow(() -> conflicto);
+                    }
+                });
+    }
+
+    private static Persona validarInvitadoParaVisita(Persona persona) {
+        if (persona.tipoPersona() != Persona.TipoPersona.INVITADO) {
+            throw new IllegalArgumentException("El documento ya corresponde a un trabajador. Use su flujo de acceso.");
+        }
+        if (persona.estadoAcceso() != Persona.EstadoAcceso.ACTIVO) {
+            throw new SecurityException("La persona tiene una prohibición de ingreso vigente.");
+        }
+        return persona;
     }
 
     public Persona actualizar(Usuario actor, Persona persona) {

@@ -21,6 +21,12 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class VisitaServiceTest {
@@ -296,6 +302,57 @@ class VisitaServiceTest {
     }
 
     @Test
+    void aprobacionYRechazoConcurrentesSoloPermitenUnaDecision() throws Exception {
+        RepositorioVisitasFalso visitas = new RepositorioVisitasFalso();
+        RepositorioAuditoriaFalso auditoria = new RepositorioAuditoriaFalso();
+        Visita pendiente = visitas.guardar(
+                visita(Visita.EstadoVisita.PENDIENTE_APROBACION, null, null));
+        VisitaService service = servicio(visitas, auditoria, permisos());
+        CountDownLatch inicio = new CountDownLatch(1);
+        AtomicInteger decisionesValidas = new AtomicInteger();
+        AtomicInteger conflictos = new AtomicInteger();
+        ExecutorService ejecutor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Visita> aprobacion = ejecutor.submit(() -> {
+                inicio.await();
+                Visita resultado = service.aprobar(anfitrion(), pendiente.id());
+                decisionesValidas.incrementAndGet();
+                return resultado;
+            });
+            Future<Visita> rechazo = ejecutor.submit(() -> {
+                inicio.await();
+                Visita resultado = service.rechazar(anfitrion(), pendiente.id());
+                decisionesValidas.incrementAndGet();
+                return resultado;
+            });
+
+            inicio.countDown();
+            try {
+                aprobacion.get(5, TimeUnit.SECONDS);
+            } catch (java.util.concurrent.ExecutionException exception) {
+                assertTrue(exception.getCause() instanceof IllegalStateException);
+                conflictos.incrementAndGet();
+            }
+            try {
+                rechazo.get(5, TimeUnit.SECONDS);
+            } catch (java.util.concurrent.ExecutionException exception) {
+                assertTrue(exception.getCause() instanceof IllegalStateException);
+                conflictos.incrementAndGet();
+            }
+        } finally {
+            ejecutor.shutdownNow();
+        }
+
+        Visita estadoFinal = visitas.buscarPorId(pendiente.id()).orElseThrow();
+        assertEquals(1, decisionesValidas.get());
+        assertEquals(1, conflictos.get());
+        assertTrue(estadoFinal.estado() == Visita.EstadoVisita.APROBADO
+                || estadoFinal.estado() == Visita.EstadoVisita.RECHAZADO);
+        assertEquals(1, auditoria.registros.size());
+    }
+
+    @Test
     void buscaVisitasPorPersonaConPermisoYRechazaIdInvalido() {
         RepositorioVisitasFalso visitas = new RepositorioVisitasFalso();
         RepositorioAuditoriaFalso auditoria = new RepositorioAuditoriaFalso();
@@ -540,7 +597,7 @@ class VisitaServiceTest {
         }
 
         @Override
-        public Visita guardarConAuditoria(
+        public synchronized Visita guardarConAuditoria(
                 Visita visita,
                 Visita.EstadoVisita estadoEsperado,
                 BitacoraAuditoria eventoAuditoria) {

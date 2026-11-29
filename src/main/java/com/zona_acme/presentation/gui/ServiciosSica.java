@@ -1,9 +1,12 @@
 package com.zona_acme.presentation.gui;
 
+import com.zona_acme.application.AlertasAccesoService;
 import com.zona_acme.application.AutenticacionService;
 import com.zona_acme.application.AutorizacionService;
+import com.zona_acme.application.BusquedaSicaService;
 import com.zona_acme.application.CredencialQrService;
 import com.zona_acme.application.EmpresaService;
+import com.zona_acme.application.ExportacionSicaService;
 import com.zona_acme.application.IdentificacionAccesoService;
 import com.zona_acme.application.IncidenteService;
 import com.zona_acme.application.PersonaService;
@@ -26,4 +29,7 @@ record ServiciosSica(
         UsuarioRepository repositorioUsuarios,
         RolRepository roles,
         CredencialQrService credencialesQr,
-        IdentificacionAccesoService identificacion) {}
+        IdentificacionAccesoService identificacion,
+        BusquedaSicaService busqueda,
+        AlertasAccesoService alertas,
+        ExportacionSicaService exportacion) {}

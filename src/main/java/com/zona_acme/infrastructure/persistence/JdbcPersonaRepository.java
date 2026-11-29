@@ -1,9 +1,12 @@
 package com.zona_acme.infrastructure.persistence;
 
+import com.zona_acme.domain.repository.DocumentoPersonaDuplicadoException;
+
 import com.zona_acme.domain.entity.BitacoraAuditoria;
 import com.zona_acme.domain.entity.Empresa;
 import com.zona_acme.domain.entity.Persona;
 import com.zona_acme.domain.repository.PersonaRepository;
+import com.zona_acme.domain.repository.FotoPerfilRepository;
 import com.zona_acme.infrastructure.database.DatabaseConnection;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -17,7 +20,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /** Traduce entre filas de personas y sus fichas de dominio, incluidas sus relaciones. */
-public final class JdbcPersonaRepository implements PersonaRepository {
+public final class JdbcPersonaRepository implements PersonaRepository, FotoPerfilRepository {
     private static final String SELECT_COLUMNS =
             "SELECT p.id, p.nombre, p.documento_identidad, p.empresa_id, "
                     + "e.nombre AS empresa_nombre, e.contacto_principal, "
@@ -105,6 +108,28 @@ public final class JdbcPersonaRepository implements PersonaRepository {
     }
 
     @Override
+    public boolean asociarSiFalta(int personaId, String documento, String referencia, BitacoraAuditoria evento) {
+        return JdbcAuditoriaTransaccion.ejecutar(
+                databaseConnection::getConnection, "No se pudo asociar el avatar de demostración.", connection -> {
+                    String sql = """
+                            UPDATE personas SET url_foto = ?
+                            WHERE id = ? AND documento_identidad = ?
+                              AND (url_foto IS NULL OR TRIM(url_foto) = '')
+                            """;
+                    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                        statement.setString(1, referencia);
+                        statement.setInt(2, personaId);
+                        statement.setString(3, documento);
+                        if (statement.executeUpdate() == 0) {
+                            return false;
+                        }
+                    }
+                    JdbcAuditoriaTransaccion.registrarEventos(connection, List.of(evento), "personas", personaId);
+                    return true;
+                });
+    }
+
+    @Override
     public Persona guardarConAuditoria(
             Persona persona, List<BitacoraAuditoria> eventosAuditoria) {
         Objects.requireNonNull(persona, "La persona es obligatoria.");
@@ -113,9 +138,15 @@ public final class JdbcPersonaRepository implements PersonaRepository {
                 databaseConnection::getConnection,
                 "No se pudo guardar la persona y sus eventos de auditoria.",
                 connection -> {
-                    Persona guardada = persona.id() == null
-                            ? insertar(connection, persona)
-                            : actualizar(connection, persona);
+                    Persona guardada;
+                    try {
+                        guardada = persona.id() == null ? insertar(connection, persona) : actualizar(connection, persona);
+                    } catch (SQLException error) {
+                        if (persona.id() == null && error.getErrorCode() == 1062) {
+                            throw new DocumentoPersonaDuplicadoException(error);
+                        }
+                        throw error;
+                    }
                     JdbcAuditoriaTransaccion.registrarEventos(
                             connection, eventosAuditoria, "personas", guardada.id());
                     return guardada;

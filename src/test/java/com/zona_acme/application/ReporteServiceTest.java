@@ -52,6 +52,12 @@ class ReporteServiceTest {
         assertEquals(7, reporte.incidentes().get(0).id());
         assertEquals("GENERACION_REPORTE_OPERATIVO",
                 auditoria.registros.get(0).accionRealizada());
+
+        var filtrado = servicio(visitas, incidentes, auditoria, permisosOperativos())
+                .generarReporteOperativo(supervisor(), DESDE, HASTA, 2);
+        assertTrue(filtrado.visitas().isEmpty());
+        assertTrue(filtrado.incidentes().isEmpty());
+        assertTrue(auditoria.registros.get(1).detalles().contains("empresa: 2"));
     }
 
     @Test

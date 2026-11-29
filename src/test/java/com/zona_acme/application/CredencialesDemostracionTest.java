@@ -11,6 +11,19 @@ import org.junit.jupiter.api.io.TempDir;
 
 class CredencialesDemostracionTest {
     @Test
+    void unaCuentaAlternativaSoloPuedePrecargarseEnSuRolYConModoDemoActivo() {
+        String correo = "sim6m-15@sim6m.sica.local";
+        var demo = new CredencialesDemostracion(
+                Map.of("SICA_MODO_DEMO", "true", "SICA_DEMO_PASSWORD", "ficticia"));
+        var normal = new CredencialesDemostracion(
+                Map.of("SICA_MODO_DEMO", "false", "SICA_DEMO_PASSWORD", "ficticia"));
+
+        assertEquals(correo, demo.paraCuenta("Guarda de Seguridad", correo).orElseThrow().email());
+        assertTrue(demo.paraCuenta("Superusuario", correo).isEmpty());
+        assertTrue(normal.paraCuenta("Guarda de Seguridad", correo).isEmpty());
+    }
+
+    @Test
     void archivoLocalRequiereActivacionYElEntornoPuedeDeshabilitarlo(@TempDir Path directorio)
             throws IOException {
         Path archivo = directorio.resolve(".sica-demo.properties");

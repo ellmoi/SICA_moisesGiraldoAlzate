@@ -4,6 +4,7 @@ import com.zona_acme.domain.entity.Incidente;
 import com.zona_acme.domain.entity.Persona;
 import com.zona_acme.domain.entity.Usuario;
 import com.zona_acme.domain.entity.Visita;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -56,6 +57,28 @@ public final class ExpedienteDigitalService {
         return filtrarMovimientos(visitas.buscarPorPersona(actor, personaId), filtro);
     }
 
+    /** Proporciona intervalos de permanencia a partir de visitas con una entrada registrada. */
+    public List<Permanencia> consultarPermanencias(Usuario actor, int personaId) {
+        personas.buscarPorId(actor, personaId);
+        return permanenciasDe(visitas.buscarPorPersona(actor, personaId));
+    }
+
+    static List<Permanencia> permanenciasDe(List<Visita> historial) {
+        return historial.stream()
+                .filter(visita -> visita.fechaEntrada() != null)
+                .map(visita -> {
+                    boolean regularizada = visita.estado() == Visita.EstadoVisita.CERRADA_POR_SISTEMA_SALIDA_OLVIDADA;
+                    Optional<LocalDateTime> salidaRegistrada = Optional.ofNullable(visita.fechaSalida())
+                            .filter(fecha -> !regularizada);
+                    Optional<LocalDateTime> cierreAutomatico = Optional.ofNullable(visita.fechaSalida())
+                            .filter(fecha -> regularizada);
+                    return new Permanencia(visita.id(), visita.estado(), visita.fechaEntrada(), salidaRegistrada,
+                            cierreAutomatico, salidaRegistrada.map(fecha -> Duration.between(visita.fechaEntrada(), fecha)));
+                })
+                .sorted(Comparator.comparing(Permanencia::entrada).reversed().thenComparing(Permanencia::visitaId))
+                .toList();
+    }
+
     static List<Movimiento> filtrarMovimientos(List<Visita> visitas, FiltroHistorial filtro) {
         return visitas.stream()
                 .filter(filtro::coincideVisita)
@@ -67,7 +90,7 @@ public final class ExpedienteDigitalService {
                 .toList();
     }
 
-    private static Stream<Movimiento> movimientosDe(Visita visita) {
+    static Stream<Movimiento> movimientosDe(Visita visita) {
         TipoMovimiento tipoSalida = visita.estado() == Visita.EstadoVisita.CERRADA_POR_SISTEMA_SALIDA_OLVIDADA
                 ? TipoMovimiento.CIERRE_POR_SISTEMA : TipoMovimiento.SALIDA;
         return Stream.concat(
@@ -80,6 +103,10 @@ public final class ExpedienteDigitalService {
     public enum TipoMovimiento { ENTRADA, SALIDA, CIERRE_POR_SISTEMA }
 
     public record Movimiento(int visitaId, TipoMovimiento tipo, LocalDateTime fecha) {}
+
+    public record Permanencia(int visitaId, Visita.EstadoVisita estado, LocalDateTime entrada,
+            Optional<LocalDateTime> salidaRegistrada, Optional<LocalDateTime> cierreAutomatico,
+            Optional<Duration> duracionRegistrada) {}
 
     public record ExpedientePersona(Persona persona, Optional<List<Visita>> visitas,
             Optional<List<Incidente>> incidentes) {}

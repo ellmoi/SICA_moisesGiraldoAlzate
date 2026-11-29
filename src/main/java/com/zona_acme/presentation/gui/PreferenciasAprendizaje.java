@@ -71,8 +71,7 @@ final class PreferenciasAprendizaje {
     }
 
     boolean debeIniciarTutorial(int usuarioId) {
-        EstadoTutorial estado = estadoTutorial(usuarioId);
-        return estado == null || estado == EstadoTutorial.EN_PROGRESO;
+        return estadoTutorial(usuarioId) == null;
     }
 
     void iniciarTutorial(int usuarioId) {

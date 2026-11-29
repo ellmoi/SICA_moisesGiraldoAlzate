@@ -870,24 +870,7 @@ final class CentroIdentificacionView {
     }
 
     private static Node crearVistaFotoSegura(Persona persona, double tamano) {
-        StackPane marco = new StackPane(crearAvatarMonograma(iniciales(persona.nombre()), tamano));
-        marco.setMinSize(tamano, tamano);
-        marco.setPrefSize(tamano, tamano);
-        marco.setMaxSize(tamano, tamano);
-        String url = persona.urlFoto();
-        if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
-            Image img = new Image(url, tamano, tamano, true, true, true);
-            img.progressProperty().addListener((obs, ant, prog) -> {
-                if (prog.doubleValue() >= 1.0 && !img.isError()) {
-                    ImageView iv = new ImageView(img);
-                    iv.setFitWidth(tamano);
-                    iv.setFitHeight(tamano);
-                    iv.setPreserveRatio(true);
-                    marco.getChildren().setAll(iv);
-                }
-            });
-        }
-        return marco;
+        return AvataresSica.crearAvatar(persona, tamano);
     }
 
     private static StackPane crearAvatarMonograma(String texto, double tamano) {

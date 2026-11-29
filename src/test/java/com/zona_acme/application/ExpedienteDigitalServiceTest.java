@@ -2,6 +2,7 @@ package com.zona_acme.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.zona_acme.application.ExpedienteDigitalService.FiltroHistorial;
 import com.zona_acme.application.ExpedienteDigitalService.Movimiento;
@@ -10,6 +11,7 @@ import com.zona_acme.domain.entity.Empresa;
 import com.zona_acme.domain.entity.Persona;
 import com.zona_acme.domain.entity.Visita;
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +33,28 @@ class ExpedienteDigitalServiceTest {
                 new Movimiento(1, TipoMovimiento.ENTRADA, programada)),
                 ExpedienteDigitalService.filtrarMovimientos(List.of(cerrada, pendiente),
                         new FiltroHistorial(null, null, null, null, null, null)));
+    }
+
+    @Test
+    void permanenciaDistingueSalidaRegistradaYCierreAutomatico() {
+        var salida = programada.plusHours(2);
+        var abierta = new Visita(1, persona, programada, programada, null,
+                Visita.EstadoVisita.DENTRO, null, null, null);
+        var cerrada = new Visita(2, persona, programada, programada, salida,
+                Visita.EstadoVisita.CERRADA_POR_SISTEMA_SALIDA_OLVIDADA, null, null, null);
+        var finalizada = new Visita(3, persona, programada, programada, salida,
+                Visita.EstadoVisita.FUERA, null, null, null);
+        var pendiente = new Visita(4, persona, programada, null, null,
+                Visita.EstadoVisita.PENDIENTE_APROBACION, null, null, null);
+
+        var permanencias = ExpedienteDigitalService.permanenciasDe(List.of(finalizada, pendiente, cerrada, abierta));
+        assertEquals(List.of(1, 2, 3), permanencias.stream()
+                .map(ExpedienteDigitalService.Permanencia::visitaId).toList());
+        assertTrue(permanencias.get(0).salidaRegistrada().isEmpty());
+        assertTrue(permanencias.get(1).salidaRegistrada().isEmpty());
+        assertEquals(salida, permanencias.get(1).cierreAutomatico().orElseThrow());
+        assertTrue(permanencias.get(1).duracionRegistrada().isEmpty());
+        assertEquals(Duration.ofHours(2), permanencias.get(2).duracionRegistrada().orElseThrow());
     }
 
     @Test

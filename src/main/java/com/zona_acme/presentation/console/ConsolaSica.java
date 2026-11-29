@@ -509,7 +509,8 @@ public final class ConsolaSica {
         if (placa == null) {
             return;
         }
-        Persona invitado = personaService.crear(actor, nuevoInvitado);
+        Persona invitado = personaService.resolverInvitadoParaVisita(
+                actor, nuevoInvitado.documentoIdentidad(), () -> nuevoInvitado);
         Visita visita = visitaService.preRegistrarInvitado(
                 actor,
                 invitado,
@@ -563,7 +564,8 @@ public final class ConsolaSica {
             return;
         }
 
-        Persona invitado = personaService.crear(actor, nuevoInvitado);
+        Persona invitado = personaService.resolverInvitadoParaVisita(
+                actor, nuevoInvitado.documentoIdentidad(), () -> nuevoInvitado);
         Visita solicitud = visitaService.registrarSolicitudNoAnunciada(
                 actor, invitado, funcionario, placa.isBlank() ? null : placa);
         notificador.vigilarSolicitud(solicitud.id());

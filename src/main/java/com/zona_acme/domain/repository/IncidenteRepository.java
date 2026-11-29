@@ -14,6 +14,13 @@ public interface IncidenteRepository {
 
     List<Incidente> buscarEntreFechas(LocalDateTime desde, LocalDateTime hasta);
 
+    default List<Incidente> buscarEntreFechasPorEmpresa(LocalDateTime desde, LocalDateTime hasta, int empresaId) {
+        return buscarEntreFechas(desde, hasta).stream()
+                .filter(incidente -> incidente.visita().persona().empresa() != null
+                        && Integer.valueOf(empresaId).equals(incidente.visita().persona().empresa().id()))
+                .toList();
+    }
+
     List<Incidente> buscarTodos();
 
     Incidente guardar(Incidente incidente);

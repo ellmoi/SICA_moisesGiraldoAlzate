@@ -66,14 +66,32 @@ public final class JdbcIncidenteRepository implements IncidenteRepository {
 
     @Override
     public List<Incidente> buscarEntreFechas(LocalDateTime desde, LocalDateTime hasta) {
+        return buscarEntreFechas(desde, hasta, null);
+    }
+
+    @Override
+    public List<Incidente> buscarEntreFechasPorEmpresa(LocalDateTime desde, LocalDateTime hasta, int empresaId) {
+        return buscarEntreFechas(desde, hasta, empresaId);
+    }
+
+    private List<Incidente> buscarEntreFechas(LocalDateTime desde, LocalDateTime hasta, Integer empresaId) {
         if (desde == null || hasta == null || hasta.isBefore(desde)) {
             throw new IllegalArgumentException("El rango de fechas no es valido.");
         }
 
-        String sql = SELECT_COLUMNS + " WHERE fecha >= ? AND fecha <= ? ORDER BY fecha";
+        String sql = SELECT_COLUMNS + " WHERE fecha >= ? AND fecha <= ?"
+                + (empresaId == null ? "" : """
+                 AND EXISTS (
+                     SELECT 1 FROM visitas v JOIN personas p ON p.id = v.persona_id
+                     WHERE v.id = incidentes.visita_id AND p.empresa_id = ?
+                 )
+                """) + " ORDER BY fecha";
         return buscarLista(sql, statement -> {
             statement.setTimestamp(1, Timestamp.valueOf(desde));
             statement.setTimestamp(2, Timestamp.valueOf(hasta));
+            if (empresaId != null) {
+                statement.setInt(3, empresaId);
+            }
         });
     }
 

@@ -26,6 +26,21 @@ class UsuarioServiceTest {
     private static final String PASSWORD = "ClaveSegura2026!";
 
     @Test
+    void expedienteDeUsuarioDevuelveUnaReferenciaYExigeConsultarUsuario() {
+        var usuarios = new RepositorioUsuariosFalso();
+        var auditoria = new RepositorioAuditoriaFalso();
+        Usuario guardado = usuarios.guardar(new Usuario(7, "Cuenta demo", "perfil@sica.local",
+                "hash-reservado", new Rol(3, "Guarda de Seguridad"), false));
+
+        var expediente = servicio(usuarios, auditoria, List.of("consultar_usuario"))
+                .consultarExpediente(actor(), guardado.id());
+        assertEquals(UsuarioReferencia.desdeUsuario(guardado), expediente.cuenta());
+        assertFalse(expediente.toString().contains("hash-reservado"));
+        assertThrows(SecurityException.class,
+                () -> servicio(usuarios, auditoria, List.of()).consultarExpediente(actor(), guardado.id()));
+    }
+
+    @Test
     void creaUsuarioConHashYAuditaSinGuardarLaContrasena() {
         RepositorioUsuariosFalso usuarios = new RepositorioUsuariosFalso();
         RepositorioAuditoriaFalso auditoria = new RepositorioAuditoriaFalso();

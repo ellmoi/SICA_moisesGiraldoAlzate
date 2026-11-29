@@ -51,6 +51,17 @@ public final class IdentificacionAccesoService {
             Objects.requireNonNull(metodo, "El método de identificación es obligatorio.");
             visitasAprobadas = List.copyOf(visitasAprobadas);
         }
+
+        /** Una lectura QR solo habilita la visita que identifica ese código. */
+        public Visita visitaParaIngreso() {
+            if (!autorizadaParaIngreso) {
+                return null;
+            }
+            if (visitaObjetivo != null && visitaObjetivo.estado() == Visita.EstadoVisita.APROBADO) {
+                return visitaObjetivo;
+            }
+            return metodo == MetodoIdentificacion.ESCANEO_QR ? null : visitasAprobadas.stream().findFirst().orElse(null);
+        }
     }
 
     private final PersonaService personaService;

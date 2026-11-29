@@ -22,6 +22,10 @@ public final class AutorizacionService {
     }
 
     public void exigirPermiso(Usuario usuario, String nombrePermiso) {
+        exigirPermisoYObtenerCuenta(usuario, nombrePermiso);
+    }
+
+    UsuarioReferencia exigirPermisoYObtenerCuenta(Usuario usuario, String nombrePermiso) {
         if (usuario == null) {
             throw new SecurityException("Acceso denegado: no hay un usuario autenticado.");
         }
@@ -30,15 +34,21 @@ public final class AutorizacionService {
         }
 
         String permisoRequerido = nombrePermiso.trim();
-        if (!permisosDe(usuario).contains(permisoRequerido)) {
+        UsuarioReferencia cuenta = cuentaActiva(usuario);
+        if (!nombresPermisos(cuenta.rol().id()).contains(permisoRequerido)) {
             throw new SecurityException(
                     "Acceso denegado: el usuario no tiene el permiso requerido '"
                             + permisoRequerido + "'.");
         }
+        return cuenta;
     }
 
     // Consulta la cuenta vigente para aplicar cambios de rol o desactivaciones posteriores al inicio de sesión.
     public Set<String> permisosDe(Usuario usuario) {
+        return nombresPermisos(cuentaActiva(usuario).rol().id());
+    }
+
+    UsuarioReferencia cuentaActiva(Usuario usuario) {
         if (usuario == null) {
             throw new SecurityException("Acceso denegado: no hay un usuario autenticado.");
         }
@@ -61,7 +71,16 @@ public final class AutorizacionService {
             throw new SecurityException("Acceso denegado: el usuario no tiene un rol asignado.");
         }
 
-        return permisoRepository.buscarPorRolId(usuarioActual.rol().id()).stream()
+        return usuarioActual;
+    }
+
+    Set<String> consultarPermisosAsignados(Usuario actor, int rolId) {
+        exigirPermiso(actor, "consultar_usuario");
+        return nombresPermisos(rolId);
+    }
+
+    private Set<String> nombresPermisos(int rolId) {
+        return permisoRepository.buscarPorRolId(rolId).stream()
                 .map(permiso -> permiso.nombre())
                 .collect(Collectors.toUnmodifiableSet());
     }

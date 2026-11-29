@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.mindrot.jbcrypt.BCrypt;
 
 /** Gestiona las cuentas, sus roles, el estado activo y el hash de contraseña. */
@@ -103,6 +104,23 @@ public final class UsuarioService {
     public List<Usuario> buscarTodos(Usuario actor) {
         autorizacionService.exigirPermiso(actor, "consultar_usuario");
         return usuarioRepository.buscarTodos();
+    }
+
+    public ExpedienteUsuario consultarExpediente(Usuario actor, int usuarioId) {
+        autorizacionService.exigirPermiso(actor, "consultar_usuario");
+        if (usuarioId <= 0) {
+            throw new IllegalArgumentException("El id del usuario debe ser positivo.");
+        }
+        UsuarioReferencia cuenta = usuarioRepository.buscarReferenciaPorId(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException("No existe el usuario con id " + usuarioId + "."));
+        return new ExpedienteUsuario(cuenta,
+                autorizacionService.consultarPermisosAsignados(actor, cuenta.rol().id()));
+    }
+
+    public record ExpedienteUsuario(UsuarioReferencia cuenta, Set<String> permisosAsignadosAlRol) {
+        public ExpedienteUsuario {
+            permisosAsignadosAlRol = Set.copyOf(permisosAsignadosAlRol);
+        }
     }
 
     private void validarContrasena(String contrasena) {

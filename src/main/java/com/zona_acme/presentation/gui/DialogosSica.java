@@ -68,7 +68,7 @@ final class DialogosSica {
         try {
             Dialog<Void> dialogo = crearDialogoBase(
                     owner, configVisual, "Centro de comandos y accesos rápidos",
-                    "Busca operaciones autorizadas por nombre, módulo o palabra clave (Ctrl+K)");
+                    "Busca operaciones autorizadas por nombre, módulo o palabra clave (Ctrl+Shift+K)");
             dialogo.setResizable(true);
             dialogo.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
 
@@ -103,8 +103,19 @@ final class DialogosSica {
                         opcionesMenu, busqueda.getText(), favs, recs);
                 visibles.addAll(encontradas);
                 if (encontradas.isEmpty()) {
-                    resultadosBusqueda.getChildren().add(crearEstadoVacio(
-                            "No hay operaciones autorizadas que coincidan con la búsqueda."));
+                    if (busqueda.getText().isBlank()) {
+                        resultadosBusqueda.getChildren().add(crearEstadoVacio(
+                                "Tu cuenta no tiene operaciones disponibles."));
+                    } else {
+                        Button limpiar = new Button("Limpiar búsqueda");
+                        limpiar.getStyleClass().add("quick-action-button");
+                        limpiar.setOnAction(event -> {
+                            busqueda.clear();
+                            busqueda.requestFocus();
+                        });
+                        resultadosBusqueda.getChildren().add(new VBox(8, crearEstadoVacio(
+                                "Ninguna operación coincide con la búsqueda actual."), limpiar));
+                    }
                     return;
                 }
                 if (busqueda.getText().isBlank()) {
@@ -268,7 +279,7 @@ final class DialogosSica {
         Dialog<Void> dialogo = crearDialogoBase(
                 owner, actual, "Preferencias visuales",
                 "Personaliza la apariencia para tu cuenta en este equipo");
-        dialogo.setResizable(false);
+        dialogo.setResizable(true);
         dialogo.getDialogPane().setMinWidth(480);
 
         ComboBox<String> tema = new ComboBox<>();
@@ -312,7 +323,11 @@ final class DialogosSica {
         GridPane.setHgrow(densidad, Priority.ALWAYS);
         GridPane.setHgrow(texto, Priority.ALWAYS);
 
+        var restaurando = new javafx.beans.property.SimpleBooleanProperty();
         Runnable aplicarEnVivo = () -> {
+            if (restaurando.get()) {
+                return;
+            }
             ConfiguracionVisual nueva = new ConfiguracionVisual(
                     "Oscuro institucional".equals(tema.getValue()) ? TemaVisual.OSCURO : TemaVisual.CLARO,
                     "Compacta".equals(densidad.getValue()) ? DensidadVisual.COMPACTA : DensidadVisual.COMODA,
@@ -334,11 +349,16 @@ final class DialogosSica {
         btnRestaurar.addEventFilter(ActionEvent.ACTION, event -> {
             event.consume();
             alRestaurar.run();
-            tema.setValue("Claro institucional");
-            densidad.setValue("Cómoda");
-            texto.setValue("Normal");
-            animaciones.setSelected(true);
-            TemaSica.aplicar(dialogo.getDialogPane(), ConfiguracionVisual.POR_DEFECTO);
+            restaurando.set(true);
+            try {
+                tema.setValue("Claro institucional");
+                densidad.setValue("Cómoda");
+                texto.setValue("Normal");
+                animaciones.setSelected(true);
+                TemaSica.aplicar(dialogo.getDialogPane(), ConfiguracionVisual.POR_DEFECTO);
+            } finally {
+                restaurando.set(false);
+            }
         });
 
         dialogo.setOnShown(event -> tema.requestFocus());
@@ -364,7 +384,7 @@ final class DialogosSica {
                                 + "pendientes que tu cuenta tiene permiso para consultar.\n\n"
                                 + "• Navegación superior: al abrir un módulo aparece la barra superior de módulos y "
                                 + "la ruta de navegación con el botón «Volver».\n\n"
-                                + "• Centro de comandos (Ctrl+K): busca cualquier operación autorizada por nombre, "
+                                + "• Centro de comandos (Ctrl+Shift+K): busca operaciones autorizadas por nombre, "
                                 + "módulo o palabra clave, y fija tus favoritos con la estrella.\n\n"
                                 + "• Preferencias visuales: ajusta tema claro u oscuro, densidad y tamaño de texto "
                                 + "desde el botón Preferencias en la cabecera.\n\n"
@@ -609,11 +629,12 @@ final class DialogosSica {
         if (limites == null) {
             return;
         }
-        Rectangle2D pantalla = Screen.getPrimary().getVisualBounds();
-        double anchoDialogo = Math.max(ventana.getWidth(), 520);
-        double altoDialogo = Math.max(ventana.getHeight(), 260);
-        double x = Math.min(Math.max(pantalla.getMinX() + 16, limites.getMinX()),
-                pantalla.getMaxX() - anchoDialogo - 16);
+        Rectangle2D pantalla = Screen.getScreensForRectangle(limites.getMinX(), limites.getMinY(),
+                        limites.getWidth(), limites.getHeight()).stream()
+                .findFirst().orElseGet(Screen::getPrimary).getVisualBounds();
+        double anchoDialogo = ventana.getWidth();
+        double altoDialogo = ventana.getHeight();
+        double x = ajustarCoordenada(limites.getMinX(), pantalla.getMinX(), pantalla.getMaxX(), anchoDialogo);
         double yDebajo = limites.getMaxY() + 14;
         double yArriba = limites.getMinY() - altoDialogo - 14;
         double y;
@@ -625,7 +646,11 @@ final class DialogosSica {
             y = owner.getY() + Math.max(80, (owner.getHeight() - altoDialogo) / 2);
         }
         ventana.setX(x);
-        ventana.setY(y);
+        ventana.setY(ajustarCoordenada(y, pantalla.getMinY(), pantalla.getMaxY(), altoDialogo));
+    }
+
+    static double ajustarCoordenada(double deseada, double inicio, double fin, double tamano) {
+        return Math.clamp(deseada, inicio, Math.max(inicio, fin - tamano));
     }
 
     static RangoFechas pedirRangoFechas(
@@ -686,6 +711,7 @@ final class DialogosSica {
             LocalDateTime fin = hasta.valor();
             if (inicio == null || fin == null) {
                 error.setText("Selecciona ambas fechas para generar el reporte.");
+                (inicio == null ? desde : hasta).campoFecha().requestFocus();
                 evento.consume();
                 return;
             }
