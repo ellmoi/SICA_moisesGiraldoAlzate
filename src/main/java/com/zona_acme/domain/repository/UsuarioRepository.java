@@ -6,6 +6,7 @@ import com.zona_acme.domain.entity.UsuarioReferencia;
 import java.util.List;
 import java.util.Optional;
 
+/** Define el acceso a cuentas completas para autenticar y a referencias para las relaciones. */
 public interface UsuarioRepository {
     Optional<Usuario> buscarPorId(int id);
 

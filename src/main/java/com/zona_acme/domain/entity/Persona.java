@@ -1,5 +1,6 @@
 package com.zona_acme.domain.entity;
 
+/** Representa a un trabajador o invitado y su estado general de acceso. */
 public record Persona(
         Integer id,
         String nombre,

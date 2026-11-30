@@ -18,7 +18,9 @@ class PreferenciasAprendizajeTest {
             assertTrue(preferencias.debeIniciarTutorial(7));
 
             preferencias.iniciarTutorial(7);
-            assertTrue(preferencias.debeIniciarTutorial(7));
+            PreferenciasAprendizaje nuevaSesion = new PreferenciasAprendizaje(nodo);
+            assertFalse(nuevaSesion.debeIniciarTutorial(7));
+            assertEquals(PreferenciasAprendizaje.EstadoTutorial.EN_PROGRESO, nuevaSesion.estadoTutorial(7));
 
             preferencias.completarTutorial(7);
             assertFalse(preferencias.debeIniciarTutorial(7));

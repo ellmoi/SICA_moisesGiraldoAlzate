@@ -30,6 +30,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
+/** Gestiona la sesión y traduce las opciones de la consola en llamadas a los servicios. */
 public final class ConsolaSica {
     private static final String ROL_FUNCIONARIO = "Funcionario de Empresa";
     private final AutenticacionService autenticacionService;
@@ -508,7 +509,8 @@ public final class ConsolaSica {
         if (placa == null) {
             return;
         }
-        Persona invitado = personaService.crear(actor, nuevoInvitado);
+        Persona invitado = personaService.resolverInvitadoParaVisita(
+                actor, nuevoInvitado.documentoIdentidad(), () -> nuevoInvitado);
         Visita visita = visitaService.preRegistrarInvitado(
                 actor,
                 invitado,
@@ -562,7 +564,8 @@ public final class ConsolaSica {
             return;
         }
 
-        Persona invitado = personaService.crear(actor, nuevoInvitado);
+        Persona invitado = personaService.resolverInvitadoParaVisita(
+                actor, nuevoInvitado.documentoIdentidad(), () -> nuevoInvitado);
         Visita solicitud = visitaService.registrarSolicitudNoAnunciada(
                 actor, invitado, funcionario, placa.isBlank() ? null : placa);
         notificador.vigilarSolicitud(solicitud.id());

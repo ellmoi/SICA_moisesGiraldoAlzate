@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+/** Recupera los roles configurados en MySQL. */
 public final class JdbcRolRepository implements RolRepository {
     private static final String SELECT_COLUMNS = "SELECT id, nombre_rol FROM roles";
     private final DatabaseConnection databaseConnection;

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
+/** Conserva los ajustes visuales y el avance de la ayuda guiada. */
 final class PreferenciasAprendizaje {
     private static final int MAX_ACCESOS_RECIENTES = 8;
 
@@ -70,8 +71,7 @@ final class PreferenciasAprendizaje {
     }
 
     boolean debeIniciarTutorial(int usuarioId) {
-        EstadoTutorial estado = estadoTutorial(usuarioId);
-        return estado == null || estado == EstadoTutorial.EN_PROGRESO;
+        return estadoTutorial(usuarioId) == null;
     }
 
     void iniciarTutorial(int usuarioId) {

@@ -15,6 +15,27 @@ import org.junit.jupiter.api.Test;
 
 class NotificadorGuiTest {
     @Test
+    void elGuardaSoloConfirmaSincronizacionCuandoConsultaUnaSolicitud() {
+        List<String> sincronizaciones = new ArrayList<>();
+        Visita pendiente = visita(Visita.EstadoVisita.PENDIENTE_APROBACION);
+        NotificadorGui notificador = new NotificadorGui(
+                usuario(2, "Guarda de Seguridad"),
+                mensaje -> {},
+                mensaje -> {},
+                actor -> List.of(),
+                (actor, id) -> pendiente,
+                decision -> {},
+                () -> sincronizaciones.add("consulta"));
+
+        notificador.actualizarUnaVez();
+        assertTrue(sincronizaciones.isEmpty());
+
+        notificador.vigilarSolicitud(pendiente.id());
+        notificador.actualizarUnaVez();
+        assertEquals(List.of("consulta"), sincronizaciones);
+    }
+
+    @Test
     void notificaUnaSolaVezCadaSolicitudPendienteDelFuncionario() {
         List<String> notificaciones = new ArrayList<>();
         Visita pendiente = visita(Visita.EstadoVisita.PENDIENTE_APROBACION);

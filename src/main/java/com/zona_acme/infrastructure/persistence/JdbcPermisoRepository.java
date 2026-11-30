@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+/** Consulta permisos y sus asociaciones con roles en MySQL. */
 public final class JdbcPermisoRepository implements PermisoRepository {
     private static final String SELECT_COLUMNS =
             "SELECT id, nombre_permiso, descripcion FROM permisos";

@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+/** Inserta eventos y recupera los registros de auditoría desde MySQL. */
 public final class JdbcBitacoraAuditoriaRepository implements BitacoraAuditoriaRepository {
     private static final String SELECT_COLUMNS =
             "SELECT id, usuario_id, fecha_hora, accion_realizada, "

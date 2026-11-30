@@ -27,6 +27,7 @@ import com.zona_acme.infrastructure.persistence.JdbcVisitaRepository;
 import com.zona_acme.presentation.console.ConsolaSica;
 import java.io.IOException;
 
+/** Arma los servicios de SICA y abre la interfaz de consola. */
 public final class Main {
     private Main() {}
 

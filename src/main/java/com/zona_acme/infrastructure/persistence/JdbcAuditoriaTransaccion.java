@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
 
+/** Agrupa el cambio de negocio y su auditoría en la misma transacción JDBC. */
 final class JdbcAuditoriaTransaccion {
     private JdbcAuditoriaTransaccion() {}
 

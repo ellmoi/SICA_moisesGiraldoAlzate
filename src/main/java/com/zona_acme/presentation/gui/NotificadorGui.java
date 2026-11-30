@@ -16,6 +16,7 @@ import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+/** Consulta en segundo plano las novedades del anfitrión y las comunica al panel. */
 final class NotificadorGui implements AutoCloseable {
     private static final long INTERVALO_SEGUNDOS = 2;
     private static final String ROL_GUARDA = "Guarda de Seguridad";
@@ -26,6 +27,7 @@ final class NotificadorGui implements AutoCloseable {
     private final Consumer<String> notificar;
     private final Consumer<String> notificarError;
     private final Consumer<Visita> notificarDecision;
+    private final Consumer<Visita> notificarSolicitud;
     private final Runnable alSincronizar;
     private final Set<String> eventosNotificados = ConcurrentHashMap.newKeySet();
     private final Set<Integer> solicitudesDelGuarda = ConcurrentHashMap.newKeySet();
@@ -48,6 +50,17 @@ final class NotificadorGui implements AutoCloseable {
             Consumer<String> notificarError,
             Consumer<Visita> notificarDecision,
             Runnable alSincronizar) {
+        this(visitaService, actor, notificar, notificarError, notificarDecision, v -> {}, alSincronizar);
+    }
+
+    NotificadorGui(
+            VisitaService visitaService,
+            Usuario actor,
+            Consumer<String> notificar,
+            Consumer<String> notificarError,
+            Consumer<Visita> notificarDecision,
+            Consumer<Visita> notificarSolicitud,
+            Runnable alSincronizar) {
         this(
                 actor,
                 notificar,
@@ -56,6 +69,7 @@ final class NotificadorGui implements AutoCloseable {
                 (usuario, visitaId) ->
                         exigirVisitaService(visitaService).buscarPorId(usuario, visitaId),
                 notificarDecision,
+                notificarSolicitud,
                 alSincronizar);
     }
 
@@ -86,12 +100,25 @@ final class NotificadorGui implements AutoCloseable {
             BiFunction<Usuario, Integer, Visita> buscarPorId,
             Consumer<Visita> notificarDecision,
             Runnable alSincronizar) {
+        this(actor, notificar, notificarError, buscarPendientes, buscarPorId, notificarDecision, v -> {}, alSincronizar);
+    }
+
+    NotificadorGui(
+            Usuario actor,
+            Consumer<String> notificar,
+            Consumer<String> notificarError,
+            Function<Usuario, List<Visita>> buscarPendientes,
+            BiFunction<Usuario, Integer, Visita> buscarPorId,
+            Consumer<Visita> notificarDecision,
+            Consumer<Visita> notificarSolicitud,
+            Runnable alSincronizar) {
         this.actor = Objects.requireNonNull(actor);
         this.notificar = Objects.requireNonNull(notificar);
         this.notificarError = Objects.requireNonNull(notificarError);
         this.buscarPendientes = Objects.requireNonNull(buscarPendientes);
         this.buscarPorId = Objects.requireNonNull(buscarPorId);
         this.notificarDecision = Objects.requireNonNull(notificarDecision);
+        this.notificarSolicitud = Objects.requireNonNull(notificarSolicitud);
         this.alSincronizar = Objects.requireNonNull(alSincronizar);
     }
 
@@ -142,13 +169,17 @@ final class NotificadorGui implements AutoCloseable {
             return;
         }
         try {
+            boolean consulto = false;
             if (esFuncionario()) {
                 notificarSolicitudesPendientes();
+                consulto = true;
             }
             if (esGuarda()) {
-                notificarDecisionesAlGuarda();
+                consulto = notificarDecisionesAlGuarda();
             }
-            alSincronizar.run();
+            if (consulto) {
+                alSincronizar.run();
+            }
         } catch (IllegalStateException | PersistenciaException | SecurityException exception) {
             notificarError.accept(
                     "No se pudieron actualizar las notificaciones: " + exception.getMessage());
@@ -168,13 +199,16 @@ final class NotificadorGui implements AutoCloseable {
                                 + " para "
                                 + visita.persona().nombre()
                                 + " requiere tu decision.");
+                notificarSolicitud.accept(visita);
             }
         }
     }
 
-    private void notificarDecisionesAlGuarda() {
+    private boolean notificarDecisionesAlGuarda() {
+        boolean consulto = false;
         for (Integer visitaId : solicitudesDelGuarda) {
             Visita visita = buscarPorId.apply(actor, visitaId);
+            consulto = true;
             if (!estaPendiente(visita.estado())) {
                 String claveEvento = "DECISION:" + visitaId + ":" + visita.estado().name();
                 if (solicitudesDelGuarda.remove(visitaId) && eventosNotificados.add(claveEvento)) {
@@ -188,6 +222,7 @@ final class NotificadorGui implements AutoCloseable {
                 }
             }
         }
+        return consulto;
     }
 
     private boolean esFuncionario() {

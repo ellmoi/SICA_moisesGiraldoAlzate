@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
+/** Reúne datos operativos y eventos de auditoría para los rangos de fechas solicitados. */
 public final class ReporteService {
     private final VisitaRepository visitaRepository;
     private final IncidenteRepository incidenteRepository;
@@ -48,16 +49,26 @@ public final class ReporteService {
 
     public ReporteOperativo generarReporteOperativo(
             Usuario actor, LocalDateTime desde, LocalDateTime hasta) {
+        return generarReporteOperativo(actor, desde, hasta, null);
+    }
+
+    public ReporteOperativo generarReporteOperativo(
+            Usuario actor, LocalDateTime desde, LocalDateTime hasta, Integer empresaId) {
         autorizacionService.exigirPermiso(actor, "generar_reporte");
         validarRango(desde, hasta);
         exigirUsuarioPersistido(actor);
+        if (empresaId != null && empresaId <= 0) {
+            throw new IllegalArgumentException("El id de empresa debe ser positivo.");
+        }
 
         ReporteOperativo reporte = new ReporteOperativo(
                 desde,
                 hasta,
-                visitaRepository.buscarEntreFechas(desde, hasta),
-                incidenteRepository.buscarEntreFechas(desde, hasta));
-        registrarGeneracion(actor, "GENERACION_REPORTE_OPERATIVO", desde, hasta);
+                empresaId == null ? visitaRepository.buscarEntreFechas(desde, hasta)
+                        : visitaRepository.buscarEntreFechasPorEmpresa(desde, hasta, empresaId),
+                empresaId == null ? incidenteRepository.buscarEntreFechas(desde, hasta)
+                        : incidenteRepository.buscarEntreFechasPorEmpresa(desde, hasta, empresaId));
+        registrarGeneracion(actor, "GENERACION_REPORTE_OPERATIVO", desde, hasta, empresaId);
         return reporte;
     }
 
@@ -68,12 +79,12 @@ public final class ReporteService {
         exigirUsuarioPersistido(actor);
 
         List<BitacoraAuditoria> eventos = bitacoraRepository.buscarEntreFechas(desde, hasta);
-        registrarGeneracion(actor, "CONSULTA_REPORTE_AUDITORIA", desde, hasta);
+        registrarGeneracion(actor, "CONSULTA_REPORTE_AUDITORIA", desde, hasta, null);
         return eventos;
     }
 
     private void registrarGeneracion(
-            Usuario actor, String accion, LocalDateTime desde, LocalDateTime hasta) {
+            Usuario actor, String accion, LocalDateTime desde, LocalDateTime hasta, Integer empresaId) {
         bitacoraRepository.registrar(new BitacoraAuditoria(
                 null,
                 UsuarioReferencia.desdeUsuario(actor),
@@ -81,7 +92,8 @@ public final class ReporteService {
                 accion,
                 "reportes",
                 null,
-                "Rango consultado: " + desde + " a " + hasta));
+                "Rango consultado: " + desde + " a " + hasta
+                        + (empresaId == null ? "" : "; empresa: " + empresaId)));
     }
 
     private static void validarRango(LocalDateTime desde, LocalDateTime hasta) {

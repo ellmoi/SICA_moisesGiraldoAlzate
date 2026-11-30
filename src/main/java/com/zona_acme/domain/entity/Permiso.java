@@ -1,5 +1,6 @@
 package com.zona_acme.domain.entity;
 
+/** Identifica una operación que se puede conceder a un rol. */
 public record Permiso(Integer id, String nombre, String descripcion) {
     public Permiso {
         if (id != null && id <= 0) {

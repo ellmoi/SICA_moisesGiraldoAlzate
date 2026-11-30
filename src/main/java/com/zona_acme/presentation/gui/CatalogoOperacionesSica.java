@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/** Organiza los permisos de la aplicación en módulos y acciones que puede mostrar el menú. */
 final class CatalogoOperacionesSica {
     private CatalogoOperacionesSica() {}
 
@@ -104,13 +105,13 @@ final class CatalogoOperacionesSica {
 
     static String palabrasRelacionadas(int opcion) {
         return switch (opcion) {
-            case 1 -> "buscar consultar persona trabajador empleado documento historial";
-            case 2 -> "buscar consultar visita historial movimientos programada ocupacion dentro";
-            case 3 -> "crear registrar prerregistrar pre-registrar invitado anunciado anfitrion";
+            case 1 -> "buscar consultar persona trabajador empleado documento historial carne credencial";
+            case 2 -> "buscar consultar visita historial movimientos programada ocupacion dentro qr credencial";
+            case 3 -> "crear registrar prerregistrar pre-registrar invitado anunciado anfitrion qr";
             case 4 -> "solicitud bandeja pendiente anfitrion funcionario aprobar revisar";
-            case 5 -> "aprobar aceptar autorizar solicitud pendiente";
+            case 5 -> "aprobar aceptar autorizar solicitud pendiente qr";
             case 6 -> "rechazar denegar solicitud pendiente";
-            case 7 -> "entrada ingreso porteria registrar acceso check in documento verificar";
+            case 7 -> "entrada ingreso porteria registrar acceso check in documento verificar qr carne facial identificacion";
             case 8 -> "salida egreso registrar movimiento check out porteria";
             case 9 -> "pase temporal carne carnet olvido trabajador porteria";
             case 10 -> "invitado visitante no anunciado registrar porteria solicitud";

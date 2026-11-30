@@ -51,10 +51,12 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
+/** Define tablas, selectores y formularios reutilizados por distintas pantallas. */
 final class ComponentesSica {
     private static final int TAMANO_PAGINA_DEFECTO = 20;
 
@@ -95,6 +97,76 @@ final class ComponentesSica {
                 return Long.compare(na, nb);
             }
             return Comparator.nullsLast(String::compareToIgnoreCase).compare(a, b);
+        });
+        return columna;
+    }
+
+    static <T> TableColumn<T, String> columnaConFoto(
+            String titulo,
+            double ancho,
+            Function<T, Node> proveedorFoto,
+            Function<T, String> extractorNombre,
+            Function<T, String> extractorSubtitulo) {
+        TableColumn<T, String> columna = new TableColumn<>(titulo);
+        columna.setPrefWidth(ancho);
+        columna.setSortable(true);
+        columna.setCellValueFactory(celda -> new ReadOnlyStringWrapper(
+                extractorNombre.apply(celda.getValue()) == null ? "" : extractorNombre.apply(celda.getValue())));
+        columna.setCellFactory(ignorada -> new TableCell<>() {
+            private final Label lblNombre = new Label();
+            private final Label lblSub = new Label();
+            private final VBox textos = new VBox(2, lblNombre, lblSub);
+            private final StackPane slotFoto = new StackPane();
+            private final HBox fila = new HBox(10, slotFoto, textos);
+
+            {
+                lblNombre.getStyleClass().add("table-person-name");
+                lblNombre.setWrapText(false);
+                lblNombre.setMaxWidth(Double.MAX_VALUE);
+                lblSub.getStyleClass().add("table-person-sub");
+                lblSub.setWrapText(false);
+                lblSub.setMaxWidth(Double.MAX_VALUE);
+                textos.setAlignment(Pos.CENTER_LEFT);
+                textos.setMinWidth(0);
+                HBox.setHgrow(textos, Priority.ALWAYS);
+                slotFoto.setMinSize(38, 38);
+                slotFoto.setPrefSize(38, 38);
+                slotFoto.setMaxSize(38, 38);
+                fila.setAlignment(Pos.CENTER_LEFT);
+                fila.setPrefHeight(46);
+                fila.setMaxHeight(48);
+                fila.getStyleClass().add("table-person-cell");
+                setPrefHeight(54);
+            }
+
+            @Override
+            protected void updateItem(String nombre, boolean vacia) {
+                super.updateItem(nombre, vacia);
+                if (vacia || getTableRow() == null || getTableRow().getItem() == null) {
+                    setGraphic(null);
+                    setText(null);
+                    return;
+                }
+                T item = getTableRow().getItem();
+                lblNombre.setText(nombre == null ? "" : nombre);
+                String sub = extractorSubtitulo == null ? null : extractorSubtitulo.apply(item);
+                boolean tieneSub = sub != null && !sub.isBlank();
+                lblSub.setText(tieneSub ? sub : "");
+                lblSub.setVisible(tieneSub);
+                lblSub.setManaged(tieneSub);
+                Node foto = proveedorFoto == null ? null : proveedorFoto.apply(item);
+                if (foto != null) {
+                    slotFoto.getChildren().setAll(foto);
+                    slotFoto.setVisible(true);
+                    slotFoto.setManaged(true);
+                } else {
+                    slotFoto.getChildren().clear();
+                    slotFoto.setVisible(false);
+                    slotFoto.setManaged(false);
+                }
+                setText(null);
+                setGraphic(fila);
+            }
         });
         return columna;
     }
@@ -185,10 +257,12 @@ final class ComponentesSica {
         private final Button anterior = new Button("← Anterior");
         private final Button siguiente = new Button("Siguiente →");
         private final HBox barraPaginacion = new HBox(10);
-        private final TextArea detalle = new TextArea();
-        private final VBox cajaDetalle = new VBox(6);
+        private final javafx.scene.layout.StackPane contenedorDetalle = new javafx.scene.layout.StackPane();
+        private final VBox cajaDetalle = new VBox(8);
         private final FlowPane accionesContextuales = new FlowPane(8, 8);
         private final Function<T, String> describir;
+        private Function<T, Node> proveedorDetalleVisual;
+        private Consumer<T> accionDobleClic;
         private final Function<T, Object> claveExtractor;
         private final String etiquetaSingular;
         private final String etiquetaPlural;
@@ -226,6 +300,7 @@ final class ComponentesSica {
             this.tamanoPagina = Math.max(5, tamanoPagina);
 
             tabla.getStyleClass().add("records-table");
+            tabla.setFixedCellSize(54);
             tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
             tabla.getColumns().setAll(columnas);
             tabla.setItems(paginaActual);
@@ -243,6 +318,22 @@ final class ComponentesSica {
                     if (!vacia && item != null && claveResaltada != null && claveExtractor != null
                             && Objects.equals(claveResaltada, claveExtractor.apply(item))) {
                         getStyleClass().add("row-highlighted");
+                    }
+                }
+            });
+            tabla.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && accionDobleClic != null) {
+                    T seleccionado = tabla.getSelectionModel().getSelectedItem();
+                    if (seleccionado != null) {
+                        accionDobleClic.accept(seleccionado);
+                    }
+                }
+            });
+            tabla.setOnKeyPressed(event -> {
+                if (event.getCode() == javafx.scene.input.KeyCode.ENTER && accionDobleClic != null) {
+                    T seleccionado = tabla.getSelectionModel().getSelectedItem();
+                    if (seleccionado != null) {
+                        accionDobleClic.accept(seleccionado);
                     }
                 }
             });
@@ -278,14 +369,8 @@ final class ComponentesSica {
             barraPaginacion.getStyleClass().add("pagination-bar");
             barraPaginacion.getChildren().addAll(contador, espaciador, anterior, indicadorPagina, siguiente);
 
-            Label tituloDetalle = new Label("Detalle del registro seleccionado");
-            tituloDetalle.getStyleClass().add("detail-card-title");
-            detalle.getStyleClass().add("record-selection");
-            detalle.setEditable(false);
-            detalle.setWrapText(true);
-            detalle.setPrefRowCount(5);
-            cajaDetalle.getStyleClass().add("detail-card");
-            cajaDetalle.getChildren().addAll(tituloDetalle, detalle);
+            cajaDetalle.getStyleClass().add("detail-card-modern");
+            cajaDetalle.getChildren().add(contenedorDetalle);
             cajaDetalle.setVisible(false);
             cajaDetalle.managedProperty().bind(cajaDetalle.visibleProperty());
 
@@ -294,11 +379,7 @@ final class ComponentesSica {
             accionesContextuales.setVisible(false);
             accionesContextuales.managedProperty().bind(accionesContextuales.visibleProperty());
 
-            tabla.getSelectionModel().selectedItemProperty().addListener((obs, ant, registro) -> {
-                cajaDetalle.setVisible(registro != null);
-                detalle.setText(registro == null ? "" : describir.apply(registro));
-                detalle.positionCaret(0);
-            });
+            tabla.getSelectionModel().selectedItemProperty().addListener((obs, ant, registro) -> actualizarDetalleSeleccionado(registro));
 
             ordenados.addListener((ListChangeListener<T>) cambio -> {
                 if (!actualizandoPagina) {
@@ -345,6 +426,27 @@ final class ComponentesSica {
         void agregarAccionContextual(Node control) {
             accionesContextuales.getChildren().add(control);
             accionesContextuales.setVisible(true);
+        }
+
+        void configurarDetalleVisual(Function<T, Node> proveedorDetalle) {
+            this.proveedorDetalleVisual = proveedorDetalle;
+            actualizarDetalleSeleccionado(tabla.getSelectionModel().getSelectedItem());
+        }
+
+        void configurarDobleClic(Consumer<T> accion) {
+            this.accionDobleClic = accion;
+        }
+
+        private void actualizarDetalleSeleccionado(T registro) {
+            cajaDetalle.setVisible(registro != null);
+            if (registro == null) {
+                contenedorDetalle.getChildren().clear();
+                return;
+            }
+            Node nodo = proveedorDetalleVisual != null
+                    ? proveedorDetalleVisual.apply(registro)
+                    : FichasDetalleSica.fichaTextoEstructurado("Detalle del registro seleccionado", describir.apply(registro));
+            contenedorDetalle.getChildren().setAll(nodo);
         }
 
         void aplicarFiltros() {
@@ -632,6 +734,7 @@ final class ComponentesSica {
         private final GridPane rejilla = new GridPane();
         private final List<Control> controlesObservados = new ArrayList<>();
         private final AtomicBoolean modificado = new AtomicBoolean(false);
+        private final List<Node> encabezados = new ArrayList<>();
         private int filaActual = 0;
         private Control primerFoco;
 
@@ -690,6 +793,13 @@ final class ComponentesSica {
             return this;
         }
 
+        FormularioDialogo<R> agregarEncabezado(Node nodo) {
+            if (nodo != null) {
+                encabezados.add(nodo);
+            }
+            return this;
+        }
+
         FormularioDialogo<R> agregarNota(String texto) {
             Label nota = new Label(texto);
             nota.setWrapText(true);
@@ -745,9 +855,13 @@ final class ComponentesSica {
             filaProgreso.setVisible(false);
             filaProgreso.managedProperty().bind(filaProgreso.visibleProperty());
 
-            VBox cuerpo = new VBox(12, ayudaObligatorios, rejilla, errorLabel, filaProgreso);
+            VBox cuerpo = new VBox(12);
+            cuerpo.getChildren().addAll(encabezados);
+            cuerpo.getChildren().addAll(ayudaObligatorios, rejilla, errorLabel, filaProgreso);
             cuerpo.getStyleClass().add("dialog-fields");
             dialogo.getDialogPane().setContent(cuerpo);
+            AnimacionesSica.aparecerPanel(cuerpo,
+                    configuracionVisual != null && configuracionVisual.animacionesSuaves());
 
             ButtonType botonGuardar = new ButtonType(textoBotonGuardar, ButtonBar.ButtonData.OK_DONE);
             dialogo.getDialogPane().getButtonTypes().addAll(botonGuardar, ButtonType.CANCEL);
@@ -814,11 +928,11 @@ final class ComponentesSica {
                             || causa instanceof IllegalStateException
                             || causa instanceof SecurityException
                             || causa instanceof PersistenciaException) {
-                        errorLabel.setText(causa.getMessage());
+                        errorLabel.setText(MensajesSica.clasificar(causa, titulo).textoCompleto());
                     } else {
                         System.getLogger(FormularioDialogo.class.getName()).log(
                                 System.Logger.Level.ERROR, "Error inesperado en formulario", causa);
-                        errorLabel.setText("Ocurrió un error inesperado al procesar la operación.");
+                        errorLabel.setText(MensajesSica.clasificar(causa, titulo).textoCompleto());
                     }
                 });
                 Thread hilo = new Thread(tarea, "sica-formulario");

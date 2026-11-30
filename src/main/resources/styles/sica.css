@@ -1,3 +1,4 @@
+/* Variables visuales compartidas por los controles de JavaFX. */
 .sica-ui {
     -sica-navy: #162641;
     -sica-primary: #264a7b;
@@ -1738,4 +1739,1457 @@
 
 .sica-ui .button-quiet {
     -fx-padding: 8 11;
+}
+.workspace-admin { -espacio-acento: #7c3aed; }
+.workspace-supervision { -espacio-acento: #2563eb; }
+.workspace-vigilancia { -espacio-acento: #15803d; }
+.workspace-funcionario { -espacio-acento: #0369a1; }
+.workspace-visitantes { -espacio-acento: #475569; }
+.workspace-general { -espacio-acento: #475569; }
+
+.workspace-option, .workspace-heading {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border -sica-border -sica-border -espacio-acento;
+    -fx-border-width: 1 1 1 4;
+    -fx-border-radius: 10;
+    -fx-padding: 12 14;
+}
+
+.workspace-option {
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+    -fx-min-height: 68;
+}
+
+.workspace-option .label, .workspace-visitor-guide .label {
+    -fx-text-fill: -sica-ink;
+}
+
+.workspace-option-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.workspace-option:hover { -fx-background-color: -sica-field; }
+.workspace-option:focused { -fx-border-color: -sica-focus; }
+.workspace-visitor-guide { -fx-padding: 4 2 8; }
+.workspace-switch-note {
+    -fx-background-color: -sica-tint-blue;
+    -fx-background-radius: 8;
+    -fx-text-fill: -sica-ink;
+    -fx-padding: 9 12;
+}
+
+/* ==========================================================================
+   Centro unificado de identificación, carné digital, QR y facial asistida
+   ========================================================================== */
+
+.id-method-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 13;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 13;
+    -fx-border-width: 1.5;
+    -fx-padding: 13 14;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(22, 38, 65, 0.05), 10, 0.08, 0, 2);
+}
+
+.id-method-card:hover {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: -sica-focus;
+}
+
+.id-method-card-active {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: -sica-primary;
+    -fx-border-width: 2;
+}
+
+.id-method-icon {
+    -fx-min-width: 34;
+    -fx-min-height: 34;
+    -fx-alignment: center;
+    -fx-background-color: -sica-primary;
+    -fx-background-radius: 9;
+    -fx-text-fill: white;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.id-method-panel,
+.id-person-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 14;
+    -fx-padding: 16 18;
+    -fx-effect: dropshadow(gaussian, rgba(22, 38, 65, 0.05), 10, 0.08, 0, 2);
+}
+
+.id-preview-box {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-padding: 10 12;
+}
+
+.id-avatar {
+    -fx-background-color: -sica-tint-blue;
+    -fx-background-radius: 14;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 14;
+}
+
+.id-avatar-text {
+    -fx-text-fill: -sica-primary;
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.badge-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 14;
+    -fx-padding: 14;
+}
+
+.badge-card-header {
+    -fx-background-color: -sica-navy;
+    -fx-background-radius: 9;
+    -fx-padding: 9 14;
+    -fx-text-fill: white;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.badge-card-body {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-padding: 12 14;
+}
+
+.qr-frame {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 12;
+    -fx-padding: 10;
+}
+
+.sica-ui.theme-dark .id-method-card,
+.sica-ui.theme-dark .id-method-panel,
+.sica-ui.theme-dark .id-person-card,
+.sica-ui.theme-dark .badge-card {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: -sica-border;
+}
+
+.sica-ui.theme-dark .id-method-card-active {
+    -fx-background-color: #1c2e48;
+    -fx-border-color: -sica-focus;
+}
+
+.sica-ui.theme-dark .id-preview-box,
+.sica-ui.theme-dark .badge-card-body {
+    -fx-background-color: -sica-field;
+    -fx-border-color: -sica-border;
+}
+
+/* ==========================================================================
+   Paleta institucional premium + Expediente Digital, Timeline y Portal Visitante
+   ========================================================================== */
+
+.sica-ui {
+    -sica-navy: #142B49;
+    -sica-navy-deep: #0F2038;
+    -sica-primary: #2563EB;
+    -sica-ink: #0F172A;
+    -sica-muted: #64748B;
+    -sica-background: #F1F5F9;
+    -sica-surface: #FFFFFF;
+    -sica-field: #F8FAFC;
+    -sica-tint-blue: #EFF6FF;
+    -sica-border: #DCE3ED;
+    -sica-focus: #2563EB;
+    -sica-success: #15803D;
+    -sica-danger: #DC2626;
+    -sica-warning: #D97706;
+    -sica-violet: #7C3AED;
+}
+
+.sica-ui .topbar {
+    -fx-background-color: linear-gradient(to right, #0F2038, #142B49);
+}
+
+.expediente-header {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 14;
+    -fx-padding: 16 18;
+    -fx-effect: dropshadow(gaussian, rgba(15, 32, 56, 0.06), 12, 0.08, 0, 2);
+}
+
+.timeline-item {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-padding: 10 14;
+}
+
+.timeline-item:hover {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: -sica-focus;
+}
+
+.timeline-dot {
+    -fx-min-width: 28;
+    -fx-min-height: 28;
+    -fx-alignment: center;
+    -fx-background-radius: 14;
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.timeline-dot-entry { -fx-background-color: #15803D; }
+.timeline-dot-exit { -fx-background-color: #2563EB; }
+.timeline-dot-auto { -fx-background-color: #D97706; }
+.timeline-dot-incident { -fx-background-color: #DC2626; }
+
+.evidence-card {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 12;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 12;
+    -fx-padding: 12;
+}
+
+.pass-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 16;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 16;
+    -fx-padding: 16 18;
+    -fx-effect: dropshadow(gaussian, rgba(15, 32, 56, 0.08), 14, 0.1, 0, 3);
+}
+
+.pass-card-header {
+    -fx-background-color: linear-gradient(to right, #0F2038, #142B49);
+    -fx-background-radius: 10;
+    -fx-padding: 11 16;
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.visitor-portal-root {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 18;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 18;
+    -fx-padding: 22 26;
+    -fx-effect: dropshadow(gaussian, rgba(15, 32, 56, 0.12), 20, 0.1, 0, 6);
+}
+
+.demo-mode-pill {
+    -fx-background-color: #FEF3C7;
+    -fx-background-radius: 16;
+    -fx-border-color: #F59E0B;
+    -fx-border-radius: 16;
+    -fx-padding: 4 11;
+    -fx-text-fill: #92400E;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.sica-ui.theme-dark .expediente-header,
+.sica-ui.theme-dark .timeline-item,
+.sica-ui.theme-dark .pass-card,
+.sica-ui.theme-dark .visitor-portal-root {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: -sica-border;
+}
+
+.sica-ui.theme-dark .evidence-card {
+    -fx-background-color: -sica-field;
+    -fx-border-color: -sica-border;
+}
+
+.sica-ui.theme-dark .demo-mode-pill {
+    -fx-background-color: #473512;
+    -fx-border-color: #B4690E;
+    -fx-text-fill: #FFD479;
+}
+
+
+/* ==========================================================================
+   Transformación Visual Integral: Fichas Estructuradas, Tablas con Retratos y Mini-Timeline
+   ========================================================================== */
+
+.portrait-frame {
+    -fx-background-radius: 14;
+    -fx-effect: dropshadow(gaussian, rgba(15, 32, 56, 0.14), 8, 0.08, 0, 2);
+}
+
+.detail-card-modern {
+    -fx-padding: 2 0 0 0;
+}
+
+.entity-detail-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 14;
+    -fx-padding: 16 20;
+    -fx-effect: dropshadow(gaussian, rgba(15, 32, 56, 0.07), 12, 0.08, 0, 2);
+}
+
+.entity-hero-title {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.entity-kv-grid {
+    -fx-padding: 4 0 2 0;
+}
+
+.entity-kv-label {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.entity-kv-value {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 13.5px;
+}
+
+.mini-timeline {
+    -fx-padding: 6 0 2 0;
+}
+
+.mini-step {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-border-width: 1 1 1 4;
+    -fx-padding: 8 12;
+}
+
+.mini-step-done {
+    -fx-border-color: -sica-border -sica-border -sica-border #15803D;
+}
+
+.mini-step-warn {
+    -fx-border-color: -sica-border -sica-border -sica-border #D97706;
+}
+
+.mini-step-danger {
+    -fx-border-color: -sica-border -sica-border -sica-border #DC2626;
+}
+
+.mini-step-pending {
+    -fx-border-color: -sica-border -sica-border -sica-border #94A3B8;
+}
+
+.mini-step-title {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.mini-step-detail {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11.5px;
+}
+
+.perm-tag {
+    -fx-background-color: -sica-tint-blue;
+    -fx-background-radius: 12;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 12;
+    -fx-padding: 3 10;
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+
+.incident-description-box {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-padding: 12 14;
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 13.5px;
+}
+
+.table-person-cell {
+    -fx-padding: 4 2;
+}
+
+.table-person-name {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+}
+
+.table-person-sub {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11.5px;
+}
+
+.sica-ui.theme-dark .entity-detail-card {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: -sica-border;
+}
+
+.sica-ui.theme-dark .mini-step,
+.sica-ui.theme-dark .incident-description-box {
+    -fx-background-color: -sica-field;
+}
+
+.sica-ui.theme-dark .perm-tag {
+    -fx-background-color: #1E3250;
+    -fx-border-color: -sica-border;
+    -fx-text-fill: #E2E8F0;
+}
+
+.sica-ui.theme-dark .table-person-name,
+.sica-ui.theme-dark .entity-hero-title,
+.sica-ui.theme-dark .entity-kv-value,
+.sica-ui.theme-dark .mini-step-title {
+    -fx-text-fill: -sica-ink;
+}
+
+
+/* Selección refinada en tablas enriquecidas (mantiene contraste de retratos, badges y texto) */
+.records-table .table-row-cell:filled:selected {
+    -fx-background-color: #DBEAFE;
+    -fx-background-insets: 0;
+}
+
+.records-table .table-row-cell:filled:selected .table-cell,
+.records-table .table-row-cell:filled:selected .label,
+.records-table .table-row-cell:filled:selected .table-person-name {
+    -fx-text-fill: #0F172A;
+}
+
+.records-table .table-row-cell:filled:selected .table-person-sub {
+    -fx-text-fill: #475569;
+}
+
+.sica-ui.theme-dark .records-table .table-row-cell:filled:selected {
+    -fx-background-color: #1E3A5F;
+}
+
+.sica-ui.theme-dark .records-table .table-row-cell:filled:selected .table-cell,
+.sica-ui.theme-dark .records-table .table-row-cell:filled:selected .label,
+.sica-ui.theme-dark .records-table .table-row-cell:filled:selected .table-person-name {
+    -fx-text-fill: #F8FAFC;
+}
+
+.sica-ui.theme-dark .records-table .table-row-cell:filled:selected .table-person-sub {
+    -fx-text-fill: #CBD5E1;
+}
+
+
+/* ==========================================================================
+   Fase Final: Centro de Emergencias, Calendario Empresarial e Isometría
+   ========================================================================== */
+
+.emergency-banner {
+    -fx-background-color: #FEF2F2;
+    -fx-background-radius: 14;
+    -fx-border-color: #FECACA;
+    -fx-border-radius: 14;
+    -fx-border-width: 1 1 1 5;
+    -fx-padding: 14 18;
+}
+
+.sica-ui.theme-dark .emergency-banner {
+    -fx-background-color: #2A161A;
+    -fx-border-color: #7F1D1D;
+}
+
+.calendar-day-cell {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-padding: 6 7;
+    -fx-cursor: hand;
+}
+
+.calendar-day-cell:hover {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: -sica-focus;
+}
+
+.calendar-day-selected {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: #2563EB;
+    -fx-border-width: 2;
+}
+
+.calendar-day-num {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 1 5;
+}
+
+.calendar-day-today {
+    -fx-background-color: #2563EB;
+    -fx-background-radius: 10;
+    -fx-text-fill: white;
+}
+
+.calendar-day-count {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+}
+
+.iso-campus-canvas {
+    -fx-background-color: linear-gradient(to bottom, #F8FAFC, #EFF6FF);
+    -fx-background-radius: 14;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 14;
+}
+
+.sica-ui.theme-dark .iso-campus-canvas {
+    -fx-background-color: linear-gradient(to bottom, #0F172A, #16243B);
+    -fx-border-color: -sica-border;
+}
+
+.sica-ui.theme-dark .calendar-day-selected {
+    -fx-background-color: #1E3250;
+    -fx-border-color: #3B82F6;
+}
+
+
+.demo-mode-pill .label {
+    -fx-text-fill: #92400E;
+}
+
+.sica-ui.theme-dark .demo-mode-pill .label {
+    -fx-text-fill: #FFD479;
+}
+
+
+.plate-badge {
+    -fx-background-color: #FEF3C7;
+    -fx-background-radius: 6;
+    -fx-border-color: #0F172A;
+    -fx-border-width: 1.8;
+    -fx-border-radius: 6;
+    -fx-padding: 3 10;
+    -fx-text-fill: #0F172A;
+    -fx-font-family: "Consolas", "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+/* ==========================================================================
+   Arquitectura UX de 4 niveles: Navegación horizontal por rol, CTAs sobrios,
+   Dashboards por preguntas operativas, Stepper y Diagramas funcionales
+   ========================================================================== */
+
+.role-nav-bar {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: transparent transparent -sica-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 6 20;
+    -fx-alignment: center-left;
+}
+
+.role-nav-btn,
+.role-nav-menu {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2.5 0;
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 7 13;
+    -fx-cursor: hand;
+}
+
+.role-nav-menu > .label {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.role-nav-btn:hover,
+.role-nav-menu:hover {
+    -fx-background-color: -sica-field;
+    -fx-text-fill: -sica-ink;
+}
+
+.role-nav-menu:hover > .label {
+    -fx-text-fill: -sica-ink;
+}
+
+.role-nav-active,
+.role-nav-active:hover {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: transparent transparent -sica-primary transparent;
+    -fx-border-width: 0 0 2.5 0;
+    -fx-border-radius: 8 8 0 0;
+    -fx-background-radius: 8 8 0 0;
+    -fx-text-fill: -sica-primary;
+}
+
+.role-nav-active > .label,
+.role-nav-active:hover > .label {
+    -fx-text-fill: -sica-primary;
+}
+
+/* Acción principal única + menú de más acciones */
+.btn-primary-cta {
+    -fx-background-color: -sica-primary;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 8 16;
+    -fx-cursor: hand;
+}
+
+.btn-primary-cta:hover {
+    -fx-background-color: #1D4ED8;
+}
+
+.btn-more-menu {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 8;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 8;
+    -fx-padding: 6 12;
+    -fx-cursor: hand;
+}
+
+.btn-more-menu > .label {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+.btn-more-menu:hover {
+    -fx-background-color: -sica-field;
+    -fx-border-color: -sica-focus;
+}
+
+.topbar-menu-quiet {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-background-radius: 8;
+    -fx-border-color: rgba(255, 255, 255, 0.14);
+    -fx-border-radius: 8;
+    -fx-padding: 5 10;
+    -fx-cursor: hand;
+}
+
+.topbar-menu-quiet > .label {
+    -fx-text-fill: #F1F5F9;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+.topbar-menu-quiet > .arrow-button .arrow {
+    -fx-background-color: #CBD5E1;
+}
+
+.topbar-menu-quiet:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Cabecera sobria de dashboard por rol */
+.role-hero-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 12;
+    -fx-padding: 16 20;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.04), 10, 0.05, 0, 2);
+}
+
+.role-hero-eyebrow {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.role-hero-title {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.role-hero-subtitle {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 13px;
+}
+
+/* Stepper de flujos guiados */
+.stepper-bar {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 11;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 11;
+    -fx-padding: 12 16;
+}
+
+.stepper-dot {
+    -fx-min-width: 24;
+    -fx-min-height: 24;
+    -fx-max-width: 24;
+    -fx-max-height: 24;
+    -fx-background-radius: 12;
+    -fx-background-color: -sica-field;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 12;
+    -fx-alignment: center;
+}
+
+.stepper-dot-active {
+    -fx-background-color: -sica-primary;
+    -fx-border-color: -sica-primary;
+}
+
+.stepper-dot-done {
+    -fx-background-color: #15803D;
+    -fx-border-color: #15803D;
+}
+
+.stepper-dot-label {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+
+.stepper-dot-label-active {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+
+.stepper-step-title {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.stepper-step-title-active {
+    -fx-text-fill: -sica-ink;
+}
+
+.stepper-step-title-done {
+    -fx-text-fill: #15803D;
+}
+
+.stepper-connector {
+    -fx-min-height: 2;
+    -fx-max-height: 2;
+    -fx-min-width: 14;
+    -fx-background-color: -sica-border;
+    -fx-margin: 0 8;
+}
+
+.stepper-connector-done {
+    -fx-background-color: #15803D;
+}
+
+.stepper-hint {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 12px;
+}
+
+/* Diagramas funcionales sobrios */
+.diagram-card {
+    -fx-background-color: -sica-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 12;
+    -fx-padding: 14 16;
+}
+
+.diagram-inline-box {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 9;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 9;
+    -fx-padding: 9 12;
+}
+
+.diagram-stage {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 9;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 9;
+    -fx-border-width: 1 1 1 3;
+    -fx-padding: 10 12;
+}
+
+.diagram-stage-clickable {
+    -fx-cursor: hand;
+}
+
+.diagram-stage-clickable:hover {
+    -fx-background-color: -sica-tint-blue;
+    -fx-border-color: -sica-focus;
+}
+
+.diagram-stage-warning { -fx-border-color: -sica-border -sica-border -sica-border #B45309; }
+.diagram-stage-info    { -fx-border-color: -sica-border -sica-border -sica-border #1D4ED8; }
+.diagram-stage-success { -fx-border-color: -sica-border -sica-border -sica-border #15803D; }
+.diagram-stage-danger  { -fx-border-color: -sica-border -sica-border -sica-border #B91C1C; }
+.diagram-stage-neutral { -fx-border-color: -sica-border -sica-border -sica-border #64748B; }
+
+.diagram-stage-title {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.diagram-stage-value {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.diagram-stage-detail {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+}
+
+.diagram-arrow {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.diagram-arrow-small {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.diagram-bar-track {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 6;
+    -fx-padding: 2;
+}
+
+.diagram-bar-fill {
+    -fx-background-color: #94A3B8;
+    -fx-background-radius: 5;
+}
+
+.diagram-bar-fill-active {
+    -fx-background-color: -sica-primary;
+    -fx-background-radius: 5;
+}
+
+.diagram-row {
+    -fx-padding: 6 10;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+
+.diagram-row:hover {
+    -fx-background-color: -sica-field;
+}
+
+.diagram-row-active {
+    -fx-padding: 6 10;
+    -fx-background-color: -sica-tint-blue;
+    -fx-background-radius: 8;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 8;
+    -fx-cursor: hand;
+}
+
+/* Indicadores compactos de expediente */
+.dossier-indicator-strip {
+    -fx-background-color: -sica-field;
+    -fx-background-radius: 10;
+    -fx-border-color: -sica-border;
+    -fx-border-radius: 10;
+    -fx-padding: 10 14;
+}
+
+.dossier-indicator-label {
+    -fx-text-fill: -sica-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.dossier-indicator-value {
+    -fx-text-fill: -sica-ink;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+/* Tema oscuro para arquitectura UX */
+.sica-ui.theme-dark .role-nav-bar {
+    -fx-background-color: -sica-surface;
+    -fx-border-color: transparent transparent -sica-border transparent;
+}
+
+.sica-ui.theme-dark .role-nav-active,
+.sica-ui.theme-dark .role-nav-active:hover {
+    -fx-background-color: #192E4D;
+    -fx-border-color: transparent transparent #60A5FA transparent;
+    -fx-text-fill: #93C5FD;
+}
+
+.sica-ui.theme-dark .role-nav-active > .label,
+.sica-ui.theme-dark .role-nav-active:hover > .label {
+    -fx-text-fill: #93C5FD;
+}
+
+.sica-ui.theme-dark .stepper-step-title-done {
+    -fx-text-fill: #85EBCB;
+}
+
+.sica-ui.theme-dark .diagram-stage-clickable:hover,
+.sica-ui.theme-dark .diagram-row-active {
+    -fx-background-color: #192E4D;
+}
+
+.sica-ui.theme-dark .diagram-bar-fill-active {
+    -fx-background-color: #60A5FA;
+}
+
+/* ==========================================================================
+   SISTEMA DE DISEÑO v2 (Linear · Verkada · Nexus · SenseHR · Shadcn UI)
+   Superficies limpias, bordes hairline 1px, cero saturación pastel,
+   topbar unificada en una sola fila y soporte completo claro/oscuro.
+   ========================================================================== */
+
+.sica-ui {
+    -ds-bg: #F8FAFC;
+    -ds-surface: #FFFFFF;
+    -ds-surface-subtle: #F9FAFB;
+    -ds-border: #E5E7EB;
+    -ds-border-strong: #D1D5DB;
+    -ds-ink: #0F172A;
+    -ds-ink-secondary: #475569;
+    -ds-muted: #6B7280;
+    -ds-accent: #2563EB;
+    -ds-accent-hover: #1D4ED8;
+    -ds-accent-soft: #EFF6FF;
+}
+
+.sica-ui.theme-dark {
+    -ds-bg: #0D1017;
+    -ds-surface: #141821;
+    -ds-surface-subtle: #1A1F2B;
+    -ds-border: #232837;
+    -ds-border-strong: #32394C;
+    -ds-ink: #F8FAFC;
+    -ds-ink-secondary: #CBD5E1;
+    -ds-muted: #8E9AAF;
+    -ds-accent: #3B82F6;
+    -ds-accent-hover: #60A5FA;
+    -ds-accent-soft: #172542;
+}
+
+.sica-ui.dashboard-root,
+.sica-ui .home-scroll,
+.sica-ui .home-scroll > .viewport,
+.sica-ui .workspace {
+    -fx-background-color: -ds-bg;
+}
+
+/* Topbar unificada de una sola fila (56px, estilo Shadcn/Linear) */
+.unified-topbar {
+    -fx-background-color: -ds-surface;
+    -fx-border-color: transparent transparent -ds-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 0 20;
+    -fx-min-height: 56;
+    -fx-pref-height: 56;
+    -fx-alignment: center-left;
+}
+
+.unified-brand-mark {
+    -fx-background-color: #2563EB;
+    -fx-background-radius: 8;
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+    -fx-max-width: 30;
+    -fx-max-height: 30;
+    -fx-alignment: center;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.unified-brand-name {
+    -fx-text-fill: -ds-ink;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.top-nav-inline {
+    -fx-alignment: center-left;
+    -fx-padding: 0 0 0 12;
+}
+
+.top-nav-btn,
+.top-nav-menu {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent transparent transparent transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 16 10 14 10;
+    -fx-cursor: hand;
+}
+
+.top-nav-menu > .label {
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.top-nav-menu > .arrow-button {
+    -fx-padding: 0 0 0 4;
+}
+
+.top-nav-menu > .arrow-button .arrow {
+    -fx-background-color: -ds-muted;
+    -fx-scale-x: 0.78;
+    -fx-scale-y: 0.78;
+}
+
+.top-nav-btn:hover,
+.top-nav-menu:hover {
+    -fx-text-fill: -ds-ink;
+}
+
+.top-nav-menu:hover > .label {
+    -fx-text-fill: -ds-ink;
+}
+
+.top-nav-active,
+.top-nav-active:hover {
+    -fx-border-color: transparent transparent -ds-accent transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-text-fill: -ds-accent;
+}
+
+.top-nav-active > .label,
+.top-nav-active:hover > .label {
+    -fx-text-fill: -ds-accent;
+}
+
+.top-nav-active > .arrow-button .arrow {
+    -fx-background-color: -ds-accent;
+}
+
+/* Pill buscador universal estilo Verkada / Linear */
+.top-search-pill {
+    -fx-background-color: -ds-surface-subtle;
+    -fx-background-radius: 999;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-padding: 6 12 6 14;
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 12.5px;
+    -fx-cursor: hand;
+}
+
+.top-search-pill:hover {
+    -fx-background-color: -ds-surface;
+    -fx-border-color: -ds-border-strong;
+    -fx-text-fill: -ds-ink;
+}
+
+.kbd-pill {
+    -fx-background-color: -ds-surface;
+    -fx-background-radius: 5;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 5;
+    -fx-padding: 1 5;
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+}
+
+.top-ghost-btn,
+.top-ghost-menu {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-text-fill: -ds-ink-secondary;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 6 10;
+    -fx-cursor: hand;
+}
+
+.top-ghost-menu > .label {
+    -fx-text-fill: -ds-ink-secondary;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+.top-ghost-menu > .arrow-button .arrow {
+    -fx-background-color: -ds-muted;
+}
+
+.top-ghost-btn:hover,
+.top-ghost-menu:hover {
+    -fx-background-color: -ds-surface-subtle;
+    -fx-border-color: -ds-border-strong;
+    -fx-text-fill: -ds-ink;
+}
+
+.top-user-name {
+    -fx-text-fill: -ds-ink;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+.top-user-role {
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 11px;
+}
+
+/* Superficies limpias hairline 1px (Shadcn / Linear) */
+.surface-card {
+    -fx-background-color: -ds-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 16 18;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.025), 6, 0.05, 0, 1);
+}
+
+.card-title-clean {
+    -fx-text-fill: -ds-ink;
+    -fx-font-size: 14.5px;
+    -fx-font-weight: bold;
+}
+
+.card-subtitle-clean {
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 12px;
+}
+
+/* Tarjetas KPI ejecutivas con sparkline (Referencias 3 y 5 — cero rellenos pastel) */
+.kpi-modern-card {
+    -fx-background-color: -ds-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 14 16 12 16;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.025), 6, 0.05, 0, 1);
+}
+
+.kpi-modern-card:hover {
+    -fx-border-color: -ds-border-strong;
+    -fx-background-color: -ds-surface;
+}
+
+.kpi-modern-label {
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.kpi-modern-value {
+    -fx-text-fill: -ds-ink;
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.kpi-modern-meta {
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 11.5px;
+}
+
+.kpi-modern-footer {
+    -fx-border-color: -ds-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 8 0 0 0;
+}
+
+.kpi-modern-link {
+    -fx-text-fill: -ds-ink-secondary;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+
+.kpi-modern-card:hover .kpi-modern-link {
+    -fx-text-fill: -ds-accent;
+}
+
+/* Cabecera de página minimalista (sin caja pesada extra) */
+.page-header-clean {
+    -fx-padding: 2 0 4 0;
+}
+
+.page-header-title {
+    -fx-text-fill: -ds-ink;
+    -fx-font-size: 21px;
+    -fx-font-weight: bold;
+}
+
+.page-header-sub {
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 13px;
+}
+
+/* Filas de tabla de actividad estilo Linear / Shadcn / Verkada */
+.clean-list-row {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -ds-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 10 8;
+    -fx-alignment: center-left;
+}
+
+.clean-list-row:hover {
+    -fx-background-color: -ds-surface-subtle;
+}
+
+.clean-list-header {
+    -fx-border-color: transparent transparent -ds-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 0 8 8 8;
+}
+
+.clean-col-label {
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+
+/* Status dot pills sutiles estilo Shadcn / Linear */
+.dot-pill {
+    -fx-background-radius: 999;
+    -fx-padding: 3 10;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+
+.dot-pill-success { -fx-background-color: #ECFDF5; -fx-text-fill: #047857; }
+.dot-pill-info    { -fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; }
+.dot-pill-warning { -fx-background-color: #FFFBEB; -fx-text-fill: #B45309; }
+.dot-pill-danger  { -fx-background-color: #FEF2F2; -fx-text-fill: #B91C1C; }
+.dot-pill-neutral { -fx-background-color: #F3F4F6; -fx-text-fill: #4B5563; }
+
+.sica-ui.theme-dark .dot-pill-success { -fx-background-color: #102B22; -fx-text-fill: #6EE7B7; }
+.sica-ui.theme-dark .dot-pill-info    { -fx-background-color: #152542; -fx-text-fill: #93C5FD; }
+.sica-ui.theme-dark .dot-pill-warning { -fx-background-color: #302410; -fx-text-fill: #FCD34D; }
+.sica-ui.theme-dark .dot-pill-danger  { -fx-background-color: #33181E; -fx-text-fill: #FCA5A5; }
+.sica-ui.theme-dark .dot-pill-neutral { -fx-background-color: #202634; -fx-text-fill: #CBD5E1; }
+
+/* Tarjeta de solicitud compacta para Funcionario (Imagen 4 / Linear) */
+.request-compact-card {
+    -fx-background-color: -ds-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 10;
+    -fx-padding: 10 14;
+}
+
+.request-compact-card:hover {
+    -fx-border-color: -ds-border-strong;
+}
+
+.btn-subtle-approve {
+    -fx-background-color: #ECFDF5;
+    -fx-background-radius: 7;
+    -fx-border-color: #A7F3D0;
+    -fx-border-radius: 7;
+    -fx-text-fill: #047857;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 5 11;
+    -fx-cursor: hand;
+}
+
+.btn-subtle-approve:hover { -fx-background-color: #D1FAE5; }
+
+.btn-subtle-reject {
+    -fx-background-color: -ds-surface;
+    -fx-background-radius: 7;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 7;
+    -fx-text-fill: #B91C1C;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 5 11;
+    -fx-cursor: hand;
+}
+
+.btn-subtle-reject:hover {
+    -fx-background-color: #FEF2F2;
+    -fx-border-color: #FECACA;
+}
+
+.sica-ui.theme-dark .btn-subtle-approve {
+    -fx-background-color: #102B22;
+    -fx-border-color: #1E5442;
+    -fx-text-fill: #6EE7B7;
+}
+
+.sica-ui.theme-dark .btn-subtle-reject {
+    -fx-background-color: #1A1F2B;
+    -fx-border-color: #4A242D;
+    -fx-text-fill: #FCA5A5;
+}
+
+/* Expediente personal estilo SenseHR (Imagen 4) */
+.dossier-banner-band {
+    -fx-background-color: linear-gradient(to right, #EFF6FF, #F5F3FF, #F0FDF4);
+    -fx-background-radius: 12 12 0 0;
+    -fx-min-height: 62;
+    -fx-pref-height: 62;
+}
+
+.sica-ui.theme-dark .dossier-banner-band {
+    -fx-background-color: linear-gradient(to right, #152138, #1E1B36, #112622);
+}
+
+.dossier-avatar-ring {
+    -fx-background-color: -ds-surface;
+    -fx-background-radius: 18;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 18;
+    -fx-border-width: 1;
+    -fx-padding: 4;
+}
+
+.bento-prop-row {
+    -fx-padding: 8 0;
+    -fx-border-color: transparent transparent -ds-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-alignment: center-left;
+}
+
+/* Complejo arquitectónico isométrico estilo Nexus (Imagen 3) */
+.nexus-campus-canvas {
+    -fx-background-color: #F4F6FA;
+    -fx-background-radius: 12;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 12;
+}
+
+.sica-ui.theme-dark .nexus-campus-canvas {
+    -fx-background-color: #10141D;
+    -fx-border-color: #232837;
+}
+
+.nexus-legend-bar {
+    -fx-background-color: -ds-surface-subtle;
+    -fx-background-radius: 8;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 8;
+    -fx-padding: 6 12;
+}
+
+/* Verkada Master-Detail (Imagen 2) */
+.verkada-panel-left {
+    -fx-background-color: -ds-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 12;
+    -fx-padding: 14 16;
+}
+
+.verkada-prop-key {
+    -fx-text-fill: -ds-muted;
+    -fx-font-size: 12px;
+    -fx-alignment: center-right;
+}
+
+.verkada-prop-val {
+    -fx-text-fill: -ds-ink;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+/* Envoy Minimalist Visitor Portal (Visitantes) */
+.envoy-root {
+    -fx-background-color: -ds-bg;
+}
+
+.envoy-card {
+    -fx-background-color: -ds-surface;
+    -fx-background-radius: 16;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 16;
+    -fx-padding: 28 32;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.04), 16, 0.05, 0, 4);
+}
+
+/* Sobrescribir contenedores heredados para estética limpia consistente */
+.sica-ui .data-panel,
+.sica-ui .entity-detail-card,
+.sica-ui .diagram-card {
+    -fx-background-color: -ds-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.025), 6, 0.05, 0, 1);
+}
+
+.sica-ui .system-statusbar {
+    -fx-background-color: -ds-surface;
+    -fx-border-color: -ds-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.sica-ui .btn-primary-cta {
+    -fx-background-color: -ds-accent;
+    -fx-background-radius: 8;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 8 15;
+}
+
+.sica-ui .btn-primary-cta:hover {
+    -fx-background-color: -ds-accent-hover;
+}
+
+.sica-ui .btn-more-menu {
+    -fx-background-color: -ds-surface;
+    -fx-background-radius: 8;
+    -fx-border-color: -ds-border;
+    -fx-border-radius: 8;
+    -fx-padding: 6 11;
+}
+
+.sica-ui .btn-more-menu:hover {
+    -fx-background-color: -ds-surface-subtle;
+    -fx-border-color: -ds-border-strong;
 }

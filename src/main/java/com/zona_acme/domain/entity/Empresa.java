@@ -1,5 +1,6 @@
 package com.zona_acme.domain.entity;
 
+/** Describe la empresa vinculada a una persona y su contacto principal. */
 public record Empresa(Integer id, String nombre, String contactoPrincipal) {
     public Empresa {
         if (id != null && id <= 0) {
